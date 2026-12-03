@@ -84,30 +84,39 @@ The layout follows VS Code: an activity bar, a file explorer with file icons, ta
 
 Shortcuts: `Ctrl+Enter` run, `Ctrl+P` go to a file or run a command, `Ctrl+B` files, `Ctrl+\` output, `Ctrl+.` focus mode, `` Ctrl+` `` terminal, `Ctrl+,` settings (`Cmd` on a Mac).
 
+## Online trial
+
+[runverse.kmerhosting.com](https://runverse.kmerhosting.com/editor) is a free public instance you can use without an account. It shares one server between everyone, so it has limits:
+
+- A project gets 1 CPU, 1.5 GB of memory and 3 GB of disk. Databases get 256 MB of memory and 512 MB of disk each.
+- A project sleeps after 30 minutes without activity (sooner when the server is busy) and wakes up when you open it again. Your files stay.
+- Everything is deleted when its link expires: 7 days by default, 30 days at most. You can extend it from My projects.
+- When all slots are taken you wait in a short queue. Each visitor can create a limited number of projects per hour and run a few at once.
+- Projects can download packages (npm, Composer, pip, git) but cannot send email or reach other servers' private networks. Mining and heavy traffic are stopped.
+
+What we keep: only what you create (code, files, databases) and only until its link expires, plus your IP address next to each project to enforce the limits above, deleted with the project. No account, no analytics, no ads, no tracking cookies. Don't put real secrets or personal data in a trial project.
+
+For real work, host your own copy: it is the same software, without these limits.
+
 ## Self-host
 
-You need Docker with Compose v2. Snippets need nothing else; projects and databases need a little host setup, described [below](#projects-and-databases).
+You need a Linux server with Docker (Compose v2).
 
 ```bash
-git clone https://github.com/toscani-tenekeu/runverse.git
-cd runverse && docker compose up -d
-./scripts/languages.sh python cpp java bash   # or: ./scripts/languages.sh all
-./scripts/languages.sh laravel django           # quick framework starters, or: ./scripts/languages.sh frameworks
+git clone https://github.com/toscani-tenekeu/runverse.git && cd runverse
+docker compose up -d
+./scripts/languages.sh python javascript php bash   # pick yours, or: all
+docker compose logs api                             # shows the admin password, once
 ```
 
-Runverse is then live at **http://localhost:8085**, and it asks you to sign in. An admin username and a random password are generated the first time it starts and printed in the log:
+Open **http://localhost:8085** and sign in as `admin`. That's the snippet editor, ready to use.
 
-```bash
-docker compose logs api     # shows "Username: admin" and "Password: …" once
-```
+Good to know:
 
-A self-hosted install is just the editor (the landing page isn't included), so `/` opens the editor directly.
-
-- `./scripts/languages.sh` with no arguments lists the language and framework ids. Installing `all` downloads about 10–15 GB, plus about 1 GB for the five backend frameworks.
-- Frontend frameworks (React, Vue, Svelte, Preact, Alpine.js, Tailwind CSS) run in the browser and need nothing installed. Their libraries are served by Runverse itself, so they work offline.
-- C#, Java, Go and JavaScript use current toolchains built by `piston-packages/` (.NET 8, Java 21, the latest Go, Node.js 22), and C/C++ compile as C17/C++20, so modern code (records, generics, concepts…) runs as it does locally. Swift is still 5.3 because newer Swift needs a newer base system than the Piston image.
-- The terminal runs on the Bash language, so install it (`./scripts/languages.sh bash`) if you want the terminal.
-- `./scripts/smoke.sh` runs hello-world in every installed language, and the home page of every installed backend framework, to check your install.
+- `./scripts/languages.sh` with no arguments lists every language and framework. `all` downloads 10 to 15 GB.
+- Install `bash` if you want the terminal in snippets.
+- React, Vue, Svelte and the other frontend frameworks run in the browser and need nothing installed.
+- `./scripts/smoke.sh` runs a hello world in each installed language to check your install.
 
 ### Projects and databases
 
@@ -244,24 +253,6 @@ It fast-forwards `main`, stops unless `main` is exactly at the release tag, stop
 
 The running version is at `GET /api/version` (`{"version":"1.1.0","commit":"abc1234"}`, open even with sign-in on) and at the bottom of the editor's Settings.
 
-## Hosting
-
-runverse.kmerhosting.com runs on host77 from `/opt/runverse` (a checkout of `main`, with `.env` next to it: `RUNVERSE_BIND=127.0.0.1`, `RUNVERSE_PORT=8095`, `RUNVERSE_LANDING=true`). Nothing on the host proxies it: a Cloudflare Tunnel (`cloudflared`, a systemd service installed with `cloudflared service install <token>`) sends `runverse.kmerhosting.com` to `http://127.0.0.1:8095`, and Cloudflare terminates TLS. The stack does not use or touch the host's nginx or anything else on that machine.
-
-Projects are on there. Previews use `rv-<id>-<port>.kmerhosting.com`: a proxied wildcard `*.kmerhosting.com` record points at the same tunnel, and `RUNVERSE_HOSTS=runverse.kmerhosting.com` makes every other name under it a plain 404. `.env` also has `COMPOSE_FILE`, `WORKSPACES=true`, `WS_PREVIEW_URL`, `WS_APP_ORIGIN=https://runverse.kmerhosting.com` and `DOCKER_GID`. Project files are in `/var/lib/runverse-ws`.
-
-To deploy a release there:
-
-```bash
-ssh host77
-cd /opt/runverse && ./scripts/deploy.sh          # or ./scripts/deploy.sh v1.2.0
-./scripts/languages.sh all                       # only for a new install or new languages/frameworks
-./scripts/workspaces.sh build                    # only when the release changes docker/workspace/
-```
-
-host77 has no `gh`, so releases are cut from a clone on another machine (`./scripts/release.sh X.Y.Z`), then deployed with `ssh host77 'cd /opt/runverse && ./scripts/deploy.sh vX.Y.Z'`.
-
-Logs: `docker compose logs --tail 50 api frontend` in `/opt/runverse`, `./scripts/workspaces.sh status` for running projects, and `journalctl -u cloudflared` for the tunnel.
 
 ## Contributing
 
