@@ -102,7 +102,7 @@ export function Explorer(p: Props) {
                       depth={depth} expanded={open} onClick={() => p.onToggle(f)} label={base(f)} title={f}
                       icon={<>
                         <ChevronRight className={cn('text-muted-foreground size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
-                        <FolderIcon open={open} />
+                        <FolderIcon open={open} name={base(f)} />
                       </>}
                       actions={<>
                         <Action label="New file" onClick={() => p.onNewFile(f)}><FilePlus2 /></Action>

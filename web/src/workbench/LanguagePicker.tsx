@@ -3,6 +3,7 @@ import { Check, ChevronsUpDown } from 'lucide-react';
 import type { Language } from '@/api';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { LangIcon } from './FileIcon';
 import { cn } from '@/lib/utils';
 
 // A searchable list of languages and frameworks; picking one opens its editor.
@@ -15,7 +16,7 @@ export function LanguagePicker({ current, languages, onPick }: { current: Langua
           type="button" aria-label="Language or framework"
           className="hover:bg-layer-hover inline-flex h-8 max-w-56 items-center gap-1.5 rounded-md border border-transparent px-2.5 text-(length:--fs-sm) transition-colors hover:border-border"
         >
-          <span className="truncate font-medium">{current.name}</span>
+          <LangIcon id={current.id} /><span className="truncate font-medium">{current.name}</span>
           {current.version && <span className="text-muted-foreground hidden sm:inline">{current.version}</span>}
           <ChevronsUpDown className="text-muted-foreground size-3 shrink-0" />
         </button>
@@ -33,7 +34,7 @@ export function LanguagePicker({ current, languages, onPick }: { current: Langua
                     onSelect={() => { setOpen(false); if (l.id !== current.id) onPick(l.id); }}
                   >
                     <Check className={cn('text-brand size-3.5', l.id === current.id ? 'opacity-100' : 'opacity-0')} />
-                    <span className="truncate">{l.name}</span>
+                    <LangIcon id={l.id} className="size-3.5" /><span className="truncate">{l.name}</span>
                     <span className="text-helper ml-auto text-xs">{l.installed ? l.version ?? '' : 'not installed'}</span>
                   </CommandItem>
                 ))}
