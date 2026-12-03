@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { ChevronDown, Info, Maximize2, Minimize2, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { runTerminal, type CodeFile } from './api';
 import { PanelAction } from './workbench/PanelAction';
 import { cn } from '@/lib/utils';
@@ -163,11 +164,47 @@ export function Terminal({ visible, maximized, onMaximize, onClose, files, folde
     }
   };
 
+  // The text selected inside the terminal (output or the command field), or '' when there is none.
+  const selectedText = () => {
+    const sel = getSelection();
+    if (sel && sel.toString() && section.current?.contains(sel.anchorNode)) return sel.toString();
+    const f = field.current;
+    return f && f.selectionStart !== f.selectionEnd ? f.value.slice(f.selectionStart ?? 0, f.selectionEnd ?? 0) : '';
+  };
+
+  const copyText = (text: string) => {
+    navigator.clipboard?.writeText(text).then(() => toast('Copied', { duration: 1200 })).catch(() => {});
+  };
+
   const copySelection = () => {
-    const text = getSelection()?.toString() || (field.current && field.current.selectionStart !== field.current.selectionEnd
-      ? field.current.value.slice(field.current.selectionStart ?? 0, field.current.selectionEnd ?? 0) : '');
-    if (text) void navigator.clipboard?.writeText(text).catch(() => {});
+    const text = selectedText();
+    if (text) copyText(text);
     return !!text;
+  };
+
+  // Copy on select: finishing a selection in the output copies it, once per selection. Auto-focus is not
+  // touched here, so selecting text is never interrupted.
+  const lastCopied = useRef('');
+  const onMouseUp = (e: MouseEvent) => {
+    if (e.button !== 0) return;
+    const sel = getSelection();
+    const text = sel?.toString() ?? '';
+    if (!text) { lastCopied.current = ''; return; }
+    if (text === lastCopied.current || !section.current?.contains(sel?.anchorNode ?? null)) return;
+    lastCopied.current = text;
+    copyText(text);
+  };
+
+  // Right-click: copy the selection if there is one, otherwise paste the clipboard into the command field.
+  const onContextMenu = (e: MouseEvent) => {
+    e.preventDefault();
+    if (copySelection() || running) return;
+    navigator.clipboard?.readText().then(text => {
+      if (!text) return;
+      owned.current = true;
+      setInput(v => v + text.replace(/\r?\n/g, ' '));
+      focusField();
+    }).catch(() => {});
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -182,8 +219,6 @@ export function Terminal({ visible, maximized, onMaximize, onClose, files, folde
       cursor.current = Math.min(history.current.length, cursor.current + 1);
       setInput(history.current[cursor.current] ?? '');
     } else if (e.ctrlKey && !e.shiftKey && k === 'l') { e.preventDefault(); setLines([]); }
-    // Terminal-style copy; Ctrl+Shift+V pastes as plain text natively, so it is left to the browser.
-    else if (e.ctrlKey && e.shiftKey && k === 'c') { e.preventDefault(); copySelection(); }
   };
 
   // A click anywhere in the panel (header, padding, empty space) puts the cursor in the field,
@@ -196,10 +231,13 @@ export function Terminal({ visible, maximized, onMaximize, onClose, files, folde
     focusField();
   };
 
+  // Ctrl+C and Ctrl+Shift+C copy when there is a selection (Ctrl+Shift+C opens DevTools otherwise).
+  // Without a selection, Ctrl+C keeps its normal behaviour.
   return (
     <section
       ref={section} className="bg-background flex h-full min-h-0 flex-col" aria-label="Terminal" onClick={onPanelClick}
-      onKeyDown={e => { if (e.target !== field.current && e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'c' && copySelection()) e.preventDefault(); }}
+      onMouseUp={onMouseUp} onContextMenu={onContextMenu}
+      onKeyDown={e => { if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'c' && copySelection()) e.preventDefault(); }}
     >
       <div className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
         <span className="text-foreground relative flex h-full items-center text-xs font-semibold">
@@ -220,7 +258,7 @@ export function Terminal({ visible, maximized, onMaximize, onClose, files, folde
       {showInfo && (
         <div className="text-muted-foreground bg-layer mx-3 mt-2 space-y-1 rounded-md border px-3 py-2 text-xs">
           <p>Each command runs in a sandbox with a copy of your files. There is no network, and files a command creates or changes are not saved back to the editor.</p>
-          <p>Up and Down go through earlier commands. Ctrl+L clears. Select output and press Ctrl+C or Ctrl+Shift+C to copy it; Ctrl+V or Ctrl+Shift+V pastes.</p>
+          <p>Up and Down go through earlier commands. Ctrl+L clears. Selecting output copies it; Ctrl+C, Ctrl+Shift+C or right-click also copy the selection. Right-click without a selection pastes into the command.</p>
           {framework && <p>{framework.hint}</p>}
         </div>
       )}
