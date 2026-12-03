@@ -13,7 +13,7 @@ export function LanguagePicker({ current, languages, onPick }: { current: Langua
       <PopoverTrigger asChild>
         <button
           type="button" aria-label="Language or framework"
-          className="hover:bg-accent focus-visible:ring-ring/50 inline-flex h-6 max-w-52 items-center gap-1 rounded px-2 text-[12px] outline-none focus-visible:ring-2"
+          className="hover:bg-layer-hover inline-flex h-8 max-w-56 items-center gap-1.5 rounded-md border border-transparent px-2.5 text-(length:--fs-sm) transition-colors hover:border-border"
         >
           <span className="truncate font-medium">{current.name}</span>
           {current.version && <span className="text-muted-foreground hidden sm:inline">{current.version}</span>}
@@ -22,7 +22,7 @@ export function LanguagePicker({ current, languages, onPick }: { current: Langua
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-0">
         <Command className="[&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-item]]:h-7 [&_[cmdk-item]]:py-0 [&_[cmdk-item]]:text-[13px]">
-          <CommandInput placeholder="Search…" className="h-9 text-[13px]" />
+          <CommandInput placeholder="Search…" className="h-10 text-[13px]" />
           <CommandList className="max-h-80">
             <CommandEmpty className="py-4 text-center text-xs">No match.</CommandEmpty>
             {(['language', 'framework'] as const).map(group => (
@@ -32,9 +32,9 @@ export function LanguagePicker({ current, languages, onPick }: { current: Langua
                     key={l.id} value={`${l.name} ${l.id}`} disabled={!l.installed}
                     onSelect={() => { setOpen(false); if (l.id !== current.id) onPick(l.id); }}
                   >
-                    <Check className={cn('size-3.5', l.id === current.id ? 'opacity-100' : 'opacity-0')} />
+                    <Check className={cn('text-brand size-3.5', l.id === current.id ? 'opacity-100' : 'opacity-0')} />
                     <span className="truncate">{l.name}</span>
-                    <span className="text-muted-foreground ml-auto text-[11px]">{l.installed ? l.version ?? '' : 'not installed'}</span>
+                    <span className="text-helper ml-auto text-xs">{l.installed ? l.version ?? '' : 'not installed'}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>

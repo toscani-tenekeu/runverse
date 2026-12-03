@@ -3,16 +3,17 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 
 /** A small icon button for panel headers (terminal, output, preview). */
-export function PanelAction({ label, onClick, children, disabled, pressed, className }: {
+export function PanelAction({ label, onClick, children, disabled, pressed, className, keepFocus }: {
   label: string; onClick: () => void; children: ReactNode; disabled?: boolean; pressed?: boolean; className?: string;
+  keepFocus?: boolean; // the terminal leaves focus alone after this button (it hides the panel)
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
-          type="button" aria-label={label} onClick={onClick} disabled={disabled} aria-pressed={pressed}
+          type="button" aria-label={label} onClick={onClick} disabled={disabled} aria-pressed={pressed} data-keep-focus={keepFocus || undefined}
           className={cn(
-            'text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring/50 inline-flex size-6 shrink-0 items-center justify-center rounded outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-3.5',
+            'text-muted-foreground hover:text-foreground hover:bg-layer-hover aria-pressed:bg-brand-soft aria-pressed:text-brand inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-(--focus) disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4',
             className,
           )}
         >{children}</button>

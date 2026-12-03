@@ -285,16 +285,16 @@ export const ServerPreview = forwardRef<ServerPreviewHandle, Props>(function Ser
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <form className="bg-chrome flex h-8 shrink-0 items-center gap-0.5 border-b px-1.5" onSubmit={submit}>
+      <form className="bg-layer flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5" onSubmit={submit}>
         <button type="button" className={icon} aria-label="Back" title="Back" disabled={h.at === 0 || pending} onClick={() => move(-1)}><ChevronLeft /></button>
         <button type="button" className={icon} aria-label="Forward" title="Forward" disabled={h.at >= h.list.length - 1 || pending} onClick={() => move(1)}><ChevronRight /></button>
         <button type="button" className={icon} aria-label="Reload" title="Reload (Ctrl+Enter)" disabled={pending} onClick={() => void navigate('GET', address, undefined, undefined, false)}><RotateCw /></button>
-        <label className="bg-background focus-within:ring-ring/50 mx-1 flex h-6 min-w-0 flex-1 items-center rounded border px-2 font-mono text-[12px] focus-within:ring-2">
+        <label className="bg-background border-border-strong hover:border-(--field-border) focus-within:border-brand mx-1 flex h-7 min-w-0 flex-1 items-center rounded-md border px-2 font-mono text-[12px] transition-colors">
           <span className="text-muted-foreground" aria-hidden="true">localhost</span>
           <input className="min-w-0 flex-1 bg-transparent outline-none" value={typed} onChange={e => setTyped(e.target.value)} aria-label="Address" spellCheck={false} autoComplete="off" />
         </label>
         {shown && !pending && (
-          <span className={`rounded px-1.5 font-mono text-[11px] ${shown.status < 400 ? 'text-ok bg-ok/10' : 'text-destructive bg-destructive/10'}`} title={`${shown.ms} ms`}>{shown.status}</span>
+          <span className="text-muted-foreground inline-flex items-center gap-1.5 px-1.5 font-mono text-[11px]" title={`${shown.ms} ms`}><span className={`lp-dot ${shown.status < 400 ? 'ok' : 'bad'}`} />{shown.status}</span>
         )}
         {pending && <Loader2 className="text-muted-foreground size-3.5 animate-spin" aria-label="Loading" />}
       </form>

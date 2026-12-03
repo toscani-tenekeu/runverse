@@ -4,91 +4,185 @@
 /* Light/dark follows data-theme on <html> (set before first paint in index.html, shared with the landing page). */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
-:root {
-  --radius: 0.375rem;
-  --background: #ffffff;
-  --foreground: #15233a;
-  --card: #ffffff;
-  --card-foreground: #15233a;
-  --popover: #ffffff;
-  --popover-foreground: #15233a;
-  --primary: #f2b630;
-  --primary-foreground: #15233a;
-  --secondary: #eef1f5;
-  --secondary-foreground: #15233a;
-  --muted: #eef1f5;
-  --muted-foreground: #5f6c82;
-  --accent: #e8ecf2;
-  --accent-foreground: #15233a;
-  --destructive: #c4321f;
-  --border: #dde3eb;
-  --input: #d3dae4;
-  --ring: #f2b630;
-  /* Workbench surfaces, VS Code style: the code is the brightest area, the chrome around it recedes. */
-  --chrome: #f5f7fa;
-  --chrome-2: #eceff4;
-  --ok: #1e7f4f;
-  --warn: #a15c00;
+/* IBM Plex (OFL, see assets/fonts/OFL.txt), bundled like litePanel: no font CDN at runtime. */
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("./assets/fonts/IBMPlexSans-Regular-Latin1.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 500 700; font-display: swap; src: url("./assets/fonts/IBMPlexSans-SemiBold-Latin1.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400 700; font-display: swap; src: url("./assets/fonts/IBMPlexMono-Regular-Latin1.woff2") format("woff2"); }
 
-  /* Code editor colours, read by CodeMirror. */
-  --ed-bg: #ffffff;
-  --ed-ink: #15233a;
-  --ed-muted: #98a3b5;
-  --ed-active: rgba(21, 35, 58, 0.04);
-  --syn-keyword: #7c3aed;
-  --syn-string: #1f7a3a;
-  --syn-number: #b45309;
-  --syn-comment: #8a96ac;
-  --syn-function: #1d4ed8;
-  --syn-type: #a16207;
-  --syn-meta: #0e7490;
-  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+/* ==== litePanel design tokens ==================================================
+   Ported from litePanel (docs/DESIGN.md, web/src/style.css). Flat surfaces told apart by a fill and
+   a 1px border; no shadows, gradients or blur; brand blue marks active things.
+   Two litePanel names clash with shadcn's: litePanel --muted is --text-muted here, --accent is
+   --accent-fill. The shadcn/Tailwind variables further down are mapped onto these tokens. */
+:root {
+  /* surfaces and text */
+  --bg: #ffffff;
+  --layer: #f4f4f4;
+  --layer-2: #ffffff;
+  --layer-hover: #e8e8e8;
+  --accent-fill: #e0e0e0;
+  --border: #e0e0e0;
+  --border-strong: #c6c6c6;
+  --field-border: #8d8d8d;
+  --text: #161616;
+  --text-muted: #525252;
+  --helper: #6f6f6f;
+  --link: #0f62fe;
+  --focus: #0f62fe;
+  --white: #ffffff;
+
+  /* brand */
+  --brand: #0f62fe;
+  --brand-hover: #0050e6;
+  --brand-active: #002d9c;
+  --on-brand: #ffffff;
+  --brand-soft: color-mix(in srgb, var(--brand) 12%, transparent);
+
+  /* status: always a dot plus a word */
+  --ok: #24a148;
+  --warn: #8e6a00;
+  --warn-fill: #f1c21b;
+  --bad: #da1e28;
+  --bad-hover: #b81921;
+  --info: #0043ce;
+  --neutral: #8d8d8d;
+
+  --inverse: #161616;
+  --inverse-layer: #393939;
+  --inverse-text: #f4f4f4;
+  --overlay: rgba(22, 22, 22, 0.5);
+  --overlay-soft: rgba(0, 0, 0, 0.35);
+
+  /* type scale: litePanel's sizes, which are rem on a 15px root, kept at the same pixel size here */
+  --fs-2xs: calc(0.6875 * 15px);
+  --fs-xs: calc(0.75 * 15px);
+  --fs-sm: calc(0.8125 * 15px);
+  --fs-base: calc(0.875 * 15px);
+  --fs-md: 15px;
+  --fs-lg: calc(1.125 * 15px);
+  --fs-xl: calc(1.25 * 15px);
+
+  /* radii */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r: 12px;
+  --r-lg: 16px;
+  --r-full: 999px;
+
+  /* spacing */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --fast: 110ms;
+  --slow: 240ms;
+
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Code editor colours, read by CodeMirror (litePanel's code palette). */
+  --ed-bg: var(--bg);
+  --ed-ink: #161616;
+  --ed-muted: #8d8d8d;
+  --ed-active: rgba(22, 22, 22, 0.035);
+  --syn-keyword: #0f62fe;
+  --syn-string: #198038;
+  --syn-number: #b28600;
+  --syn-comment: #6f6f6f;
+  --syn-function: #8a3ffc;
+  --syn-type: #007d79;
+  --syn-meta: #9f1853;
+  color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --background: #0b1220;
-  --foreground: #dce4f2;
-  --card: #0e1626;
-  --card-foreground: #dce4f2;
-  --popover: #111a2b;
-  --popover-foreground: #dce4f2;
-  --primary: #f2b630;
-  --primary-foreground: #15233a;
-  --secondary: #172133;
-  --secondary-foreground: #dce4f2;
-  --muted: #141d2e;
-  --muted-foreground: #8592aa;
-  --accent: #1a2538;
-  --accent-foreground: #e6ecf5;
-  --destructive: #ff7b6b;
-  --border: #1c2738;
-  --input: #243147;
-  --ring: #f2b630;
-  --chrome: #080e19;
-  --chrome-2: #060b14;
-  --ok: #5ccb8f;
-  --warn: #f2b630;
+  --bg: #161616;
+  --layer: #262626;
+  --layer-2: #393939;
+  --layer-hover: #333333;
+  --accent-fill: #393939;
+  --border: #393939;
+  --border-strong: #525252;
+  --field-border: #6f6f6f;
+  --text: #f4f4f4;
+  --text-muted: #c6c6c6;
+  --helper: #a8a8a8;
+  --link: #78a9ff;
+  --focus: #ffffff;
+  --brand: #78a9ff;
+  --brand-hover: #a6c8ff;
+  --brand-active: #d0e2ff;
+  --on-brand: #161616;
+  --brand-soft: color-mix(in srgb, var(--brand) 16%, transparent);
+  --ok: #42be65;
+  --warn: #f1c21b;
+  --bad: #fa4d56;
+  --bad-hover: #ff8389;
+  --info: #78a9ff;
+  --overlay: rgba(0, 0, 0, 0.65);
 
-  --ed-bg: #0b1220;
-  --ed-ink: #dce4f2;
-  --ed-muted: #56657f;
-  --ed-active: rgba(255, 255, 255, 0.035);
-  --syn-keyword: #c792ea;
-  --syn-string: #a5d6a7;
-  --syn-number: #f2b630;
-  --syn-comment: #6b7a96;
-  --syn-function: #82aaff;
-  --syn-type: #ffcb6b;
-  --syn-meta: #89ddff;
+  --ed-ink: #f4f4f4;
+  --ed-muted: #6f6f6f;
+  --ed-active: rgba(255, 255, 255, 0.04);
+  --syn-keyword: #78a9ff;
+  --syn-string: #42be65;
+  --syn-number: #f1c21b;
+  --syn-comment: #8d8d8d;
+  --syn-function: #be95ff;
+  --syn-type: #3ddbd9;
+  --syn-meta: #ff7eb6;
+  color-scheme: dark;
+}
+
+/* ==== shadcn/Tailwind theme, mapped onto the tokens ============================== */
+:root,
+[data-theme="dark"] {
+  --radius: var(--r-md);
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--layer);
+  --card-foreground: var(--text);
+  --popover: var(--layer);
+  --popover-foreground: var(--text);
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --secondary: var(--layer);
+  --secondary-foreground: var(--text);
+  --muted: var(--layer);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--layer-hover);
+  --accent-foreground: var(--text);
+  --destructive: var(--bad);
+  --input: var(--border-strong);
+  --ring: var(--focus);
+  /* Workbench surfaces: the code and the terminal sit on --bg, panels around them on --layer. */
+  --chrome: var(--layer);
+  --chrome-2: var(--bg);
 }
 
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--sans);
   --font-mono: var(--mono);
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xs: var(--r-xs);
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r);
+  --radius-xl: var(--r-lg);
+  /* Flat: no shadow anywhere, layers are told apart by a fill and a border. */
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -111,6 +205,22 @@
   --color-chrome-2: var(--chrome-2);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
+  --color-warn-fill: var(--warn-fill);
+  --color-neutral: var(--neutral);
+  --color-layer: var(--layer);
+  --color-layer-2: var(--layer-2);
+  --color-layer-hover: var(--layer-hover);
+  --color-border-strong: var(--border-strong);
+  --color-helper: var(--helper);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-link: var(--link);
+  --color-overlay: var(--overlay);
+  --text-2xs: var(--fs-2xs);
+  --text-xs: var(--fs-xs);
+  --text-sm: var(--fs-sm);
+  --text-base: var(--fs-base);
 }
 
 @layer base {
@@ -123,13 +233,43 @@
     height: 100%;
   }
   body {
-    @apply bg-background text-foreground overflow-hidden text-[13px] antialiased;
+    @apply bg-background text-foreground overflow-hidden antialiased;
+    font-family: var(--sans);
+    font-size: var(--fs-sm);
+    line-height: 1.43;
   }
-  /* Thin, quiet scrollbars like a code editor. */
   * {
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+    scrollbar-color: var(--border-strong) transparent;
   }
+  /* Carbon-like outline icons: lucide drawn with a thinner stroke. */
+  .lucide {
+    stroke-width: 1.6;
+  }
+  :focus-visible {
+    outline-color: var(--focus);
+  }
+  a {
+    text-decoration: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Quiet motion: overlays fade, they never zoom or slide (the tw-animate classes still set the fade). */
+[data-state] {
+  --tw-enter-scale: 1 !important;
+  --tw-exit-scale: 1 !important;
+  --tw-enter-translate-x: 0 !important;
+  --tw-enter-translate-y: 0 !important;
+  --tw-exit-translate-x: 0 !important;
+  --tw-exit-translate-y: 0 !important;
 }
 
 /* CodeMirror fills its pane. */
@@ -139,4 +279,36 @@
 }
 .cm-host .cm-editor {
   height: 100%;
+}
+
+/* Status: a dot, then the word. */
+.lp-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: var(--r-full);
+  background: var(--neutral);
+}
+.lp-dot.ok { background: var(--ok); }
+.lp-dot.bad { background: var(--bad); }
+.lp-dot.warn { background: var(--warn-fill); }
+.lp-dot.busy { background: var(--brand); }
+
+/* Panel headers: a small label, like litePanel's rail titles. */
+.lp-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+/* Resize handles: a 1px line that turns brand blue while it is hovered or dragged. */
+[data-slot="resizable-handle"] {
+  transition: background-color var(--fast) var(--ease);
+}
+[data-slot="resizable-handle"]:hover,
+[data-slot="resizable-handle"][data-separator="active"],
+[data-slot="resizable-handle"][data-separator="hover"] {
+  background: var(--brand);
 }

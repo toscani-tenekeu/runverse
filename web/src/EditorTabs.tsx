@@ -28,7 +28,7 @@ export function EditorTabs({ files, openKeys, activeKey, onSelect, onClose, onNe
   }, [activeKey, openKeys.length]);
 
   return (
-    <div className="bg-chrome flex h-9 shrink-0 items-stretch border-b">
+    <div className="bg-layer flex h-9 shrink-0 items-stretch border-b">
       <div
         ref={strip} role="tablist" aria-label="Open files"
         className="flex min-w-0 items-stretch overflow-x-auto [scrollbar-width:none]"
@@ -42,15 +42,15 @@ export function EditorTabs({ files, openKeys, activeKey, onSelect, onClose, onNe
               key={f.key} role="presentation"
               onMouseDown={e => { if (e.button === 1) { e.preventDefault(); if (open.length > 1) onClose(f.key); } }}
               className={cn(
-                'group/tab relative flex shrink-0 items-center border-r text-[13px]',
+                'group/tab relative flex shrink-0 items-center border-r text-(length:--fs-sm)',
                 selected
-                  ? 'bg-background text-foreground before:bg-primary before:absolute before:inset-x-0 before:top-0 before:h-px after:bg-background after:absolute after:inset-x-0 after:-bottom-px after:h-px'
-                  : 'text-muted-foreground hover:text-foreground',
+                  ? 'bg-background text-foreground font-semibold before:bg-brand before:absolute before:inset-x-0 before:top-0 before:h-0.5 after:bg-background after:absolute after:inset-x-0 after:-bottom-px after:h-px'
+                  : 'text-muted-foreground hover:bg-layer-hover hover:text-foreground transition-colors',
               )}
             >
               <button
                 type="button" role="tab" aria-selected={selected} title={f.name} onClick={() => onSelect(f.key)}
-                className="flex h-full items-center gap-1.5 pr-1 pl-3 outline-none focus-visible:underline"
+                className="flex h-full items-center gap-1.5 pr-1 pl-3 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)"
               >
                 <span className="relative">
                   <FileIcon name={f.name} />
@@ -62,7 +62,7 @@ export function EditorTabs({ files, openKeys, activeKey, onSelect, onClose, onNe
               <button
                 type="button" aria-label={`Close ${f.name}`} title="Close" disabled={open.length < 2} onClick={() => onClose(f.key)}
                 className={cn(
-                  'hover:bg-accent mr-1.5 inline-flex size-5 items-center justify-center rounded disabled:invisible',
+                  'hover:bg-layer-hover mr-1.5 inline-flex size-5 items-center justify-center rounded-sm font-normal disabled:invisible',
                   selected ? 'opacity-80' : 'opacity-0 group-hover/tab:opacity-80 focus-visible:opacity-100',
                 )}
               ><X className="size-3.5" /></button>
@@ -72,7 +72,7 @@ export function EditorTabs({ files, openKeys, activeKey, onSelect, onClose, onNe
       </div>
       <button
         type="button" title="New file" aria-label="New file" onClick={onNew}
-        className="text-muted-foreground hover:text-foreground hover:bg-accent my-auto ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded"
+        className="text-muted-foreground hover:text-foreground hover:bg-layer-hover my-auto ml-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors"
       ><Plus className="size-4" /></button>
     </div>
   );
@@ -82,12 +82,12 @@ export function EditorTabs({ files, openKeys, activeKey, onSelect, onClose, onNe
 export function Breadcrumbs({ path }: { path: string }) {
   const parts = path.split('/');
   return (
-    <div className="text-muted-foreground flex h-[22px] shrink-0 items-center gap-0.5 overflow-hidden px-3 text-xs whitespace-nowrap" aria-label="File path">
+    <div className="text-helper flex h-7 shrink-0 items-center gap-0.5 overflow-hidden px-3 text-xs whitespace-nowrap" aria-label="File path">
       {parts.map((part, i) => (
         <span key={i} className="flex items-center gap-0.5">
           {i > 0 && <ChevronRight className="size-3 opacity-60" />}
           {i === parts.length - 1
-            ? <span className="text-foreground/80 flex items-center gap-1"><FileIcon name={part} className="size-3.5" />{part}</span>
+            ? <span className="text-muted-foreground flex items-center gap-1"><FileIcon name={part} className="size-3.5" />{part}</span>
             : <span>{part}</span>}
         </span>
       ))}
