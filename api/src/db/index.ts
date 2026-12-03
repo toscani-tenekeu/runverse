@@ -14,7 +14,6 @@ import * as docker from './docker.js';
 import { closeClients } from './clients.js';
 import { forget } from './manager.js';
 import { allWorkspaces, records, removeAllRecords } from './store.js';
-import { owned } from '../workspace/config.js';
 
 /**
  * Removes every database of a workspace and its data (the workspace is being deleted): its sidecars, their
@@ -38,9 +37,10 @@ export async function deleteDbs(id: string): Promise<string[]> {
 
 /**
  * Startup sweep: database sidecars, disks and records of workspaces that no longer exist.
- * `exists` says whether a workspace id is still one of ours.
+ * `exists` says whether a workspace id is still one of ours; `ours` whether a sidecar (labels, workspace id)
+ * belongs to this install.
  */
-export async function sweepDbs(exists: (id: string) => boolean): Promise<string[]> {
+export async function sweepDbs(exists: (id: string) => boolean, ours: (labels: Record<string, string>, ws: string) => boolean): Promise<string[]> {
   const removed: string[] = [];
   const dead = new Set<string>();
   const anyContainer = new Set<string>(); // workspaces with a sidecar, of any install sharing this Docker
@@ -48,7 +48,7 @@ export async function sweepDbs(exists: (id: string) => boolean): Promise<string[
     const ws = c.Labels['runverse.workspace'];
     if (!ws) continue;
     anyContainer.add(ws);
-    if (owned(c.Labels) && !exists(ws)) dead.add(ws);
+    if (ours(c.Labels, ws) && !exists(ws)) dead.add(ws);
   }
   for (const ws of allWorkspaces()) if (!exists(ws)) dead.add(ws);
   // Disks without a sidecar (of any install) and without a workspace: left by an interrupted delete.
