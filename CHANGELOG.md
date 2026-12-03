@@ -2,6 +2,34 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.0.0 (2026-12-03)
+
+### Added
+- Rebuild the editor with shadcn/ui in a compact, VS Code-like layout ([#14](https://github.com/toscani-tenekeu/runverse/pull/14))
+- Frameworks next to the languages (React, Vue, Laravel, Django and more) ([#12](https://github.com/toscani-tenekeu/runverse/pull/12))
+- Give the code more room and add tabs, quick open and focus mode ([#10](https://github.com/toscani-tenekeu/runverse/pull/10))
+- Terminal panel that runs commands in the sandbox ([#7](https://github.com/toscani-tenekeu/runverse/pull/7))
+- Import files, folders and workspaces; export matches import; bigger workspaces ([#5](https://github.com/toscani-tenekeu/runverse/pull/5))
+- Collapsible Files pane in the editor ([#4](https://github.com/toscani-tenekeu/runverse/pull/4))
+- Sign-in for self-hosted installs, switched with scripts/auth.sh ([#3](https://github.com/toscani-tenekeu/runverse/pull/3))
+- Self-hosted installs serve only the editor ([#2](https://github.com/toscani-tenekeu/runverse/pull/2))
+- Editor settings bar, share dialog, deletable links; drop API reference ([#1](https://github.com/toscani-tenekeu/runverse/pull/1))
+
+### Changed
+- Terminal: reliable copy (copy on select, Ctrl+C, right-click) ([#30](https://github.com/toscani-tenekeu/runverse/pull/30))
+- Release system: VERSION, /api/version, release and deploy scripts ([#29](https://github.com/toscani-tenekeu/runverse/pull/29))
+- Editor: litePanel design system and a terminal that keeps the keyboard ([#26](https://github.com/toscani-tenekeu/runverse/pull/26))
+- Clean terminal on open, info button for hints, Languages in home nav ([#24](https://github.com/toscani-tenekeu/runverse/pull/24))
+- Landing: language and framework logos open their editor ([#22](https://github.com/toscani-tenekeu/runverse/pull/22))
+- Remove donation links and the donation thank-you page ([#20](https://github.com/toscani-tenekeu/runverse/pull/20))
+
+### Fixed
+- Swap the Import and Export icons back ([#18](https://github.com/toscani-tenekeu/runverse/pull/18))
+
+### Docs
+- Add screenshots to the README ([#16](https://github.com/toscani-tenekeu/runverse/pull/16))
+- Fix broken code block in the self-host section ([#8](https://github.com/toscani-tenekeu/runverse/pull/8))
+
 ## 2026-11-17
 
 ### Changed
