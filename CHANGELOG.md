@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.1.2 (2026-12-03)
+
+### Changed
+- Sweep: unlabelled database sidecars belong to the install named on their workspace network ([#53](https://github.com/toscani-tenekeu/runverse/pull/53))
+
 ## 1.1.1 (2026-12-03)
 
 ### Changed
