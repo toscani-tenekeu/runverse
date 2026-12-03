@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { authQuery, getSnippet, languagesQuery, type Code, type Language } from './api';
 import { Login } from './Login';
+import { LangIcon } from './workbench/FileIcon';
 import { Workspace, Logo, draftKey, starter } from './Workspace';
 import { takePendingWorkspace } from './import';
 import { load } from './storage';
@@ -56,7 +57,7 @@ function LanguageLinks({ languages }: { languages: Language[] }) {
         <ul key={group} className="flex flex-wrap gap-1.5" aria-label={group === 'language' ? 'Languages' : 'Frameworks'}>
           {languages.filter(l => l.installed && l.group === group).map(l => (
             <li key={l.id}>
-              <Link to="/editor/$lang" params={{ lang: l.id }} className="hover:bg-accent inline-flex h-7 items-center rounded-md border px-2.5 text-[13px]">{l.name}</Link>
+              <Link to="/editor/$lang" params={{ lang: l.id }} className="hover:bg-accent inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[13px]"><LangIcon id={l.id} className="size-3.5" />{l.name}</Link>
             </li>
           ))}
         </ul>
@@ -113,13 +114,15 @@ function StartPage() {
                     {l.installed ? (
                       <Link
                         to="/editor/$lang" params={{ lang: l.id }}
-                        className="bg-background hover:border-primary/60 hover:bg-accent/40 grid gap-0.5 rounded-md border px-3 py-2.5 transition-colors"
+                        className="bg-background hover:border-primary/60 hover:bg-accent/40 grid grid-cols-[auto_1fr] items-center gap-x-2.5 rounded-md border px-3 py-2.5 transition-colors"
                       >
+                        <LangIcon id={l.id} className="row-span-2 size-6" />
                         <strong className="text-[13px] font-medium">{l.name}</strong>
                         <span className="text-muted-foreground truncate text-xs">{[l.base, l.version].filter(Boolean).join(' ') || (l.kind ? KIND_LABEL[l.kind] : 'In your browser')}</span>
                       </Link>
                     ) : (
-                      <span className={cn('grid gap-0.5 rounded-md border border-dashed px-3 py-2.5 opacity-60')} title="Not installed on this server">
+                      <span className={cn('grid grid-cols-[auto_1fr] items-center gap-x-2.5 rounded-md border border-dashed px-3 py-2.5 opacity-60')} title="Not installed on this server">
+                        <LangIcon id={l.id} className="row-span-2 size-6 grayscale" />
                         <strong className="text-[13px] font-medium">{l.name}</strong>
                         <span className="text-muted-foreground text-xs">Not installed</span>
                       </span>
