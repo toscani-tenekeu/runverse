@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { lookup } from 'node:dns/promises';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -10,13 +11,14 @@ const safeRel = (p: string, allowEmpty = false) => {
   if ((!r && !allowEmpty) || r.split('/').some(x => x === '..' || x === '.')) throw new Error('That path is outside the workspace.');
   return r;
 };
-import { db, listExpiredWorkspaces } from '../db.js';
+import { db } from '../db.js';
 import { call, docker, DockerError } from './docker.js';
 import {
-  NET_COUNT, SERVICES, WS, bridgeName, containerName, networkName, previewOrigins, previewUrl, subnet,
+  NET_COUNT, SERVICES, WS, bridgeName, containerName, networkName, owned, previewOrigins, previewUrl, subnet,
 } from './config.js';
+import { forgetNames, forgetOrphanNames } from './cookies.js';
 import { templateFile } from './templates.js';
-import { deleteDbs, setWorkspaceFiles, startDbs, stopDbs } from '../db/index.js';
+import { deleteDbs, setWorkspaceFiles, startDbs, stopDbs, sweepDbs } from '../db/index.js';
 import { execInput } from './docker.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS workspaces (
@@ -30,6 +32,24 @@ const selectWs = db.prepare('SELECT id, template, net FROM workspaces WHERE id =
 const updateNet = db.prepare('UPDATE workspaces SET net = ? WHERE id = ?');
 const deleteWs = db.prepare('DELETE FROM workspaces WHERE id = ?');
 const deleteLink = db.prepare('DELETE FROM snippets WHERE id = ?');
+const expireLink = db.prepare('UPDATE snippets SET expires_at = ? WHERE id = ? AND expires_at > ?');
+// Workspaces to delete: their link expired or is gone.
+const deadWorkspaces = db.prepare(`SELECT id FROM snippets WHERE kind = 'workspace' AND expires_at <= ?
+  UNION SELECT id FROM workspaces WHERE id NOT IN (SELECT id FROM snippets)`);
+const allIds = db.prepare('SELECT id FROM workspaces');
+// Per-workspace settings kept by other modules (created when those load): [table, workspace id column].
+const SETTINGS_TABLES: [string, string][] = [['workspace_dev', 'id']];
+const forgetSettings = (id: string | null) => {
+  let n = 0;
+  for (const [table, col] of SETTINGS_TABLES) {
+    try {
+      n += Number((id === null
+        ? db.prepare(`DELETE FROM ${table} WHERE ${col} NOT IN (SELECT id FROM workspaces)`).run()
+        : db.prepare(`DELETE FROM ${table} WHERE ${col} = ?`).run(id)).changes);
+    } catch { /* table not there (feature off) */ }
+  }
+  return n;
+};
 
 export interface WorkspaceRow { id: string; template: string; net: number }
 export const getWorkspace = (id: string) => selectWs.get(id) as WorkspaceRow | undefined;
@@ -72,11 +92,34 @@ async function helper(cmd: string[]) {
   }
 }
 
+const QUOTA_BASE = 100_000;
 async function setQuota(id: string, net: number) {
-  const project = 100_000 + net;
+  const project = QUOTA_BASE + net;
   await helper(['xfs_quota', '-x',
     '-c', `project -s -p /ws/ws/${id} ${project}`,
     '-c', `limit -p bhard=${WS.diskMb}m ihard=${WS.inodes} ${project}`, '/ws']);
+}
+
+/** Removes quota entries (limits set to 0 drop the entry). */
+async function clearQuotas(projects: number[]) {
+  if (!projects.length) return;
+  await helper(['xfs_quota', '-x', ...projects.flatMap(p => ['-c', `limit -p bhard=0 ihard=0 ${p}`]), '/ws']);
+}
+
+/** Quota projects of workspaces on the storage (report: "#<project> <used> <soft> <hard> …"). */
+async function quotaProjects(): Promise<number[]> {
+  const c = await call<{ Id: string }>('POST', '/containers/create', {
+    Image: WS.helperImage, Cmd: ['xfs_quota', '-x', '-c', 'report -p -n -N', '/ws'], Labels: { 'runverse.ws.instance': WS.instance, 'runverse.ws.role': 'helper' },
+    HostConfig: { Privileged: true, NetworkMode: 'none', Binds: [`${WS.hostRoot}:/ws`] },
+  });
+  try {
+    await call('POST', `/containers/${c.Id}/start`);
+    await call('POST', `/containers/${c.Id}/wait`, undefined, [200], 60_000);
+    const logs = String((await docker('GET', `/containers/${c.Id}/logs?stdout=1`)).data);
+    return [...logs.matchAll(/#(\d+)\s/g)].map(m => Number(m[1])).filter(p => p >= QUOTA_BASE && p < QUOTA_BASE + NET_COUNT);
+  } finally {
+    await docker('DELETE', `/containers/${c.Id}?force=1`);
+  }
 }
 
 const freeNet = () => {
@@ -118,7 +161,12 @@ export async function createFiles(id: string, template: string, from?: string) {
 async function removeFiles(id: string) {
   // Files a program made read-only must still go.
   await run('chmod', ['-R', 'u+rwX', dir(id)]).catch(() => {});
-  await rm(dir(id), { recursive: true, force: true });
+  try {
+    await rm(dir(id), { recursive: true, force: true });
+  } catch {
+    // Not ours to delete (made by another user): the root helper does it.
+    if (/^[a-z0-9]{8}$/.test(id)) await helper(['rm', '-rf', `/ws/ws/${id}`]);
+  }
 }
 
 // ---- Containers ----
@@ -257,18 +305,113 @@ export async function restart(id: string) {
   await start(id);
 }
 
-/** Deletes everything: containers (the workspace and any sidecars), network, files and the link. */
-export async function destroy(id: string) {
+/** Removes a workspace network: every container on it is disconnected first. 404 is fine. */
+async function removeNetwork(name: string): Promise<boolean> {
+  const r = await docker('GET', `/networks/${name}`);
+  if (r.status === 404) return false;
+  for (const c of Object.keys(r.data?.Containers ?? {})) await docker('POST', `/networks/${name}/disconnect`, { Container: c, Force: true });
+  const d = await docker('DELETE', `/networks/${name}`);
+  if (![204, 404].includes(d.status)) throw new DockerError(d.status, `network ${name}: ${d.data?.message}`);
+  return d.status === 204;
+}
+
+async function removeContainer(id: string): Promise<boolean> {
+  const r = await docker('DELETE', `/containers/${id}?force=1&v=1`);
+  if (![204, 404].includes(r.status)) throw new DockerError(r.status, `container ${id}: ${r.data?.message}`);
+  return r.status === 204;
+}
+
+/**
+ * Deletes everything a workspace has: shells, database sidecars with their disks, the workspace container,
+ * its network (and so its /28), its files and disk quota, the preview's cookie names, its dev server settings
+ * (the supervisor's state lives in the container's /tmp, so it goes with the container) and its rows.
+ * Safe to call again: each step skips what is already gone. If a step fails, the link is expired at once
+ * (nobody can use the workspace any more), its rows are kept and the reaper tries again a minute later.
+ * Returns what it removed.
+ */
+export async function destroy(id: string): Promise<string[]> {
+  const removed: string[] = [];
+  const errors: string[] = [];
+  const step = async (what: string, fn: () => Promise<unknown>) => {
+    try { await fn(); } catch (e) { errors.push(`${what}: ${(e as Error).message}`); }
+  };
+  expireLink.run(Date.now(), id, Date.now());
   lastActive.delete(id);
-  await deleteDbs(id).catch(() => {});
-  const filters = encodeURIComponent(JSON.stringify({ label: [`runverse.ws=${id}`] }));
-  const list = await call<{ Id: string }[]>('GET', `/containers/json?all=1&filters=${filters}`);
-  for (const c of list) await docker('DELETE', `/containers/${c.Id}?force=1&v=1`);
-  await docker('POST', `/networks/${networkName(id)}/disconnect`, { Container: WS.apiContainer, Force: true });
-  await docker('DELETE', `/networks/${networkName(id)}`);
-  await removeFiles(id);
+  onStop.forEach(fn => fn(id)); // shells
+  const ws = getWorkspace(id);
+  await step('databases', async () => { removed.push(...await deleteDbs(id)); });
+  await step('containers', async () => {
+    const filters = encodeURIComponent(JSON.stringify({ label: [`runverse.ws=${id}`] }));
+    const list = await call<{ Id: string; Names: string[] }[]>('GET', `/containers/json?all=1&filters=${filters}`);
+    for (const c of list) if (await removeContainer(c.Id)) removed.push(`container ${c.Names[0]?.replace(/^\//, '')}`);
+  });
+  await step('network', async () => { if (await removeNetwork(networkName(id))) removed.push(`network ${networkName(id)}${ws ? ` (${subnet(ws.net).cidr})` : ''}`); });
+  await step('files', async () => {
+    if (!existsSync(dir(id))) return;
+    await removeFiles(id);
+    if (existsSync(dir(id))) throw new Error(`${dir(id)} is still there`);
+    removed.push(`files ${hostDir(id)}`);
+  });
+  if (ws) await step('quota', async () => { await clearQuotas([QUOTA_BASE + ws.net]); removed.push(`quota project ${QUOTA_BASE + ws.net}`); });
+  if (errors.length) throw new Error(`workspace ${id} not fully deleted, will retry: ${errors.join('; ')}`);
+  const names = forgetNames(id);
+  if (names) removed.push(`${names} preview cookie names`);
+  if (forgetSettings(id)) removed.push('dev server settings');
   deleteWs.run(id);
   deleteLink.run(id);
+  removed.push('rows');
+  return removed;
+}
+
+/**
+ * Startup sweep: whatever is left of workspaces that no longer exist (a crash or an older version that
+ * deleted less): containers, networks, database sidecars and disks, folders, quota entries and rows.
+ */
+export async function sweepOrphans(): Promise<string[]> {
+  const ids = new Set((allIds.all() as { id: string }[]).map(r => r.id));
+  const exists = (id: string) => ids.has(id);
+  const removed: string[] = [];
+  const errors: string[] = [];
+  // Each part on its own: one failure doesn't stop the others.
+  const part = async (what: string, fn: () => Promise<unknown>) => {
+    try { await fn(); } catch (e) { errors.push(`${what}: ${(e as Error).message}`); }
+  };
+  const nameId = (n: string) => /^\/?rvw-([a-z0-9]{8})(-[a-z]+)?$/.exec(n)?.[1];
+  // Containers: this install's workspace containers, and stray rvw-* ones (database sidecars are below).
+  await part('containers', async () => {
+    for (const c of await call<{ Id: string; Names: string[]; Labels: Record<string, string> | null }[]>('GET', '/containers/json?all=1')) {
+      const labels = c.Labels ?? {};
+      if (labels['runverse.db'] || labels['runverse.ws.role'] === 'helper') continue;
+      const ws = labels['runverse.ws'] ?? c.Names.map(nameId).find(Boolean);
+      if (ws && owned(labels) && !exists(ws) && await removeContainer(c.Id)) removed.push(`container ${c.Names[0]?.replace(/^\//, '')}`);
+    }
+  });
+  await part('databases', async () => { removed.push(...await sweepDbs(exists)); });
+  // Networks: rvw-<id> of workspaces that no longer exist.
+  await part('networks', async () => {
+    for (const n of await call<{ Name: string; Labels: Record<string, string> | null }[]>('GET', '/networks')) {
+      const ws = n.Labels?.['runverse.ws'] ?? nameId(n.Name);
+      if (ws && n.Name === networkName(ws) && owned(n.Labels) && !exists(ws) && await removeNetwork(n.Name)) removed.push(`network ${n.Name}`);
+    }
+  });
+  // Folders and quota entries on this install's storage.
+  await part('files', async () => {
+    for (const e of await readdir(join(WS.root, 'ws'), { withFileTypes: true }).catch(() => [])) {
+      if (e.isDirectory() && !exists(e.name)) { await removeFiles(e.name); removed.push(`files ${hostDir(e.name)}`); }
+    }
+  });
+  await part('quota', async () => {
+    const nets = new Set((db.prepare('SELECT net FROM workspaces').all() as { net: number }[]).map(r => QUOTA_BASE + r.net));
+    const stale = (await quotaProjects()).filter(p => !nets.has(p));
+    await clearQuotas(stale);
+    removed.push(...stale.map(p => `quota project ${p}`));
+  });
+  const names = forgetOrphanNames();
+  if (names) removed.push(`${names} preview cookie names`);
+  const settings = forgetSettings(null);
+  if (settings) removed.push(`${settings} dev server settings`);
+  if (errors.length) removed.push(`(failed: ${errors.join('; ')})`);
+  return removed;
 }
 
 /** For the databases module: the workspace network exists and the API is on it. */
@@ -330,16 +473,29 @@ export async function initWorkspaces(log: { info: (m: string) => void; error: (m
     const ws = getWorkspace(id);
     if (ws) await connectApi(ws).catch(e => log.error(e));
   }
+  // Every minute: stop idle workspaces, delete those whose link expired or was deleted.
+  let reaping = false;
   const reap = async () => {
+    if (reaping) return;
+    reaping = true;
     try {
       for (const id of await running()) {
         const at = lastActive.get(id);
         if (at === undefined) { touch(id); continue; }
-        if (Date.now() - at > WS.idleMs) { log.info(`workspace ${id} idle, stopping`); await stop(id); }
+        if (Date.now() - at > WS.idleMs) { log.info(`workspace ${id} idle, stopping`); await stop(id).catch(e => log.error(e)); }
       }
-      for (const id of listExpiredWorkspaces()) { log.info(`workspace ${id} expired, deleting`); await destroy(id); }
-    } catch (e) { log.error(e); }
+      for (const { id } of deadWorkspaces.all(Date.now()) as { id: string }[]) {
+        try { log.info(`workspace ${id} expired or deleted, removed: ${(await destroy(id)).join(', ')}`); } catch (e) { log.error(e); }
+      }
+    } catch (e) { log.error(e); } finally { reaping = false; }
   };
+  // Then, once at startup: leftovers of workspaces that no longer exist.
+  void reap().then(async () => {
+    try {
+      const removed = await sweepOrphans();
+      log.info(removed.length ? `orphan sweep removed: ${removed.join(', ')}` : 'orphan sweep: nothing left over');
+    } catch (e) { log.error(e); }
+  });
   setInterval(reap, 60_000).unref();
   log.info(`workspaces on: ${WS.instance}, runtime ${WS.runtime}, up to ${WS.maxRunning} running`);
 }

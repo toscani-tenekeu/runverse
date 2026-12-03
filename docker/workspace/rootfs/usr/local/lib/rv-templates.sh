@@ -20,8 +20,9 @@ build() {
   case "$1" in
   laravel)
     composer create-project -q --no-progress --prefer-dist laravel/laravel .
-    # An empty database, so the first "php artisan migrate" does the work.
+    # A migrated SQLite database: sessions, cache and jobs live there, so a new project answers 200 at once.
     rm -f database/database.sqlite && touch database/database.sqlite
+    php artisan migrate --force --no-interaction
     # Behind the preview proxy: build URLs from X-Forwarded-Host/Proto.
     sed -i 's#->withMiddleware(function (Middleware $middleware)\(: void\)\? {#&\n        $middleware->trustProxies(at: \x27*\x27);#' bootstrap/app.php
     grep -q trustProxies bootstrap/app.php

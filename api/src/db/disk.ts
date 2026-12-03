@@ -71,3 +71,44 @@ export function usageFromDf(output: string): { usedMb: number; sizeMb: number } 
   const size = Number(line[1]), used = Number(line[2]);
   return Number.isFinite(size) && Number.isFinite(used) ? { usedMb: Math.round(used / 1024), sizeMb: Math.round(size / 1024) } : null;
 }
+
+const ID = /^[a-z0-9]{8}$/;
+
+/**
+ * Deletes every database disk of a workspace (images and mount points, whatever engines it had), in one
+ * helper run. Safe to call again. Returns what it removed.
+ */
+export async function destroyWorkspace(ws: string): Promise<string[]> {
+  if (!ID.test(ws)) return [];
+  if (MODE === 'volume') {
+    const removed: string[] = [];
+    for (const v of await docker.listVolumes(`rvw-${ws}-`)) {
+      if (!new RegExp(`^rvw-${ws}-[a-z]+-data$`).test(v)) continue;
+      await docker.removeVolume(v);
+      removed.push(`volume ${v}`);
+    }
+    return removed;
+  }
+  const out = await onHost(`rvw-${ws}-all`, [
+    `for m in ${q(DIR)}/mnt/rvw-${ws}-*; do [ -e "$m" ] || continue`,
+    '  if mountpoint -q "$m"; then umount "$m" || umount -l "$m"; echo "unmounted $m"; fi',
+    '  rmdir "$m" 2>/dev/null || rm -rf "$m"; echo "removed $m"',
+    'done',
+    `for f in ${q(DIR)}/rvw-${ws}-*.img; do [ -e "$f" ] || continue; rm -f "$f"; echo "removed $f"; done`,
+  ].join('\n'));
+  return out.split('\n').map(l => l.trim()).filter(l => /^(unmounted|removed) /.test(l));
+}
+
+/** Workspace ids that have database disks (images, mount points or volumes) on this host. */
+export async function workspacesWithDisks(): Promise<string[]> {
+  const ids = new Set<string>();
+  const add = (name: string) => { const m = /^rvw-([a-z0-9]{8})-[a-z]+(\.img|-data)?$/.exec(name); if (m) ids.add(m[1]); };
+  if (MODE === 'volume') {
+    for (const v of await docker.listVolumes('rvw-')) add(v);
+  } else {
+    const out = await onHost('list', `mkdir -p ${q(DIR)}/mnt; ls -1 ${q(DIR)} ${q(DIR)}/mnt`);
+    for (const l of out.split('\n')) add(l.trim());
+  }
+  return [...ids];
+}
+
