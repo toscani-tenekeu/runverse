@@ -22,3 +22,4 @@ RUN if [ "$LANDING" = "true" ]; then \
       mv /tmp/nginx.editor.conf /etc/nginx/conf.d/default.conf && rm -f /usr/share/nginx/html/*.html; \
     fi && rm -rf /tmp/landing /tmp/nginx.*.conf
 COPY --from=build /app/dist/ /usr/share/nginx/html/app/
+COPY --chmod=755 docker/rv-hosts.sh /docker-entrypoint.d/05-rv-hosts.sh

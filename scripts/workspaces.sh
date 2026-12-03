@@ -12,7 +12,9 @@
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.workspaces.yml
 #   WORKSPACES=true
 #   WS_HOST_ROOT=/var/lib/runverse-ws          storage from workspaces-host.sh
-#   WS_PREVIEW_URL=https://{id}-{port}.run.example.com   needs a wildcard DNS name pointing at Runverse
+#   WS_PREVIEW_URL=https://rv-{id}-{port}.example.com   needs a wildcard DNS name (*.example.com) pointing at Runverse
+#   RUNVERSE_HOSTS=runverse.example.com        so other names under that wildcard get a plain 404
+#   WS_APP_ORIGIN=https://runverse.example.com the only page allowed to frame a preview
 #   DOCKER_GID=<gid of /var/run/docker.sock>   printed by workspaces-host.sh
 # Optional: WS_INSTANCE (default runverse), WS_MAX_RUNNING (12), WS_MEMORY_MB (1536), WS_CPUS (1),
 #   WS_DISK_MB (3072), WS_IDLE_MINUTES (30), WS_RUNTIME (runsc).

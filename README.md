@@ -119,6 +119,7 @@ Copy `.env.example` to `.env` and change what you need:
 | `RUNVERSE_PORT` | `8085` | Port the site is published on |
 | `RUNVERSE_BIND` | `0.0.0.0` | Set to `127.0.0.1` behind a reverse proxy |
 | `RUNVERSE_AUTH` | `true` | Starting state of sign-in, read only the first time Runverse runs. Afterwards use `./scripts/auth.sh` |
+| `RUNVERSE_HOSTS` | (empty) | Host names the site answers on, like `runverse.example.com`. Any other name gets a plain 404. Set it when a wildcard DNS name points at Runverse (for workspace previews) |
 | `RUNVERSE_LANDING` | `false` | Set to `true` to also serve the landing page at `/` (rebuild with `docker compose up -d --build`) |
 | `RUN_TIMEOUT_MS` | `3000` | Time limit for each run |
 | `MEMORY_LIMIT_BYTES` | `536870912` | Memory limit for each run (512 MB) |

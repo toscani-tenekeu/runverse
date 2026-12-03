@@ -77,6 +77,10 @@ services:
         RUNVERSE_COMMIT: ${RUNVERSE_COMMIT:-}
     restart: unless-stopped
     depends_on: [api]
+    environment:
+      # Host names the site answers on (space or comma separated); any other name gets a plain 404.
+      # Empty: every name. Set it when a wildcard DNS name (for workspace previews) points here.
+      RUNVERSE_HOSTS: ${RUNVERSE_HOSTS:-}
     ports:
       - "${RUNVERSE_BIND:-0.0.0.0}:${RUNVERSE_PORT:-8085}:80"
     networks: [internal]
