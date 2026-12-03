@@ -164,6 +164,27 @@ docker compose up -d                   # Piston + API (+ frontend)
 cd web && bun install && bun run dev   # the Vite dev server proxies /api to localhost:8085 (or $API_URL)
 ```
 
+## Releases
+
+The version lives in [`VERSION`](VERSION) (semver); the release script keeps `api/package.json` and `web/package.json` in step with it.
+
+```bash
+./scripts/release.sh patch --dry-run   # show the next version and its changelog section, change nothing
+./scripts/release.sh patch             # or minor, major, or an exact X.Y.Z
+```
+
+From a clean, up-to-date `main`, it bumps the version, adds a `CHANGELOG.md` section built from the pull requests merged since the last tag, commits `Release X.Y.Z`, tags `vX.Y.Z`, pushes, and creates the GitHub release with that section as notes (needs `gh`).
+
+To deploy, on the server, in the checkout Docker Compose runs from:
+
+```bash
+./scripts/deploy.sh          # the latest release (or ./scripts/deploy.sh v1.2.0)
+```
+
+It fast-forwards `main`, stops unless `main` is exactly at the release tag, stops if less than 3 GB of disk is free, rebuilds `frontend` and `api` with the version baked in, prunes the build cache, and checks the running version. Volumes are never touched.
+
+The running version is at `GET /api/version` (`{"version":"1.0.0","commit":"abc1234"}`, open even with sign-in on) and at the bottom of the editor's Settings.
+
 ## Contributing
 
 Issues and pull requests are welcome. Read [CONTRIBUTING.md](https://github.com/toscani-tenekeu/runverse/blob/main/CONTRIBUTING.md) to get started, and report vulnerabilities privately as described in [SECURITY.md](https://github.com/toscani-tenekeu/runverse/blob/main/SECURITY.md).

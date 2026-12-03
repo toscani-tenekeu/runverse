@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import Fastify from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import { LANGUAGES, byId } from './languages.js';
@@ -5,6 +6,11 @@ import { execute, runtimes, type PistonRuntime } from './piston.js';
 import { COOKIE, isEnabled, checkLogin, initAuth, newSession, username, validSession } from './auth.js';
 import { deleteSnippet, getSnippet, purgeExpired, saveSnippet, type Snippet } from './db.js';
 import { harnessFor, splitResponse, type HttpRequest } from './harness.js';
+
+// Baked in at build time (Docker build args set by scripts/deploy.sh); package.json is the fallback.
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string };
+const VERSION = process.env.RUNVERSE_VERSION || pkg.version || 'dev';
+const COMMIT = process.env.RUNVERSE_COMMIT || 'unknown';
 
 const RUNS_PER_MINUTE = Number(process.env.RUNS_PER_MINUTE ?? 30);
 const SHARES_PER_HOUR = Number(process.env.SHARES_PER_HOUR ?? 20);
@@ -30,11 +36,11 @@ await app.register(rateLimit, {
 
 initAuth();
 
-// With sign-in on, everything except the health check and the auth routes needs a session.
+// With sign-in on, everything except the health check, the version and the auth routes needs a session.
 app.addHook('onRequest', async (req, reply) => {
   if (!isEnabled()) return;
   const path = req.url.split('?')[0];
-  if (!path.startsWith('/api/') || path === '/api/health' || path.startsWith('/api/auth/')) return;
+  if (!path.startsWith('/api/') || path === '/api/health' || path === '/api/version' || path.startsWith('/api/auth/')) return;
   if (!validSession(req.headers.cookie)) return reply.code(401).send({ message: 'Sign in to continue.' });
 });
 
@@ -158,6 +164,8 @@ async function installed() {
 }
 
 app.get('/api/health', async () => ({ ok: true }));
+
+app.get('/api/version', async () => ({ version: VERSION, commit: COMMIT }));
 
 app.get('/api/languages', async () => {
   const list = await installed();

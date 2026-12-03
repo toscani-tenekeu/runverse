@@ -43,7 +43,11 @@ services:
     networks: [internal]
 
   api:
-    build: ./api
+    build:
+      context: ./api
+      args:
+        RUNVERSE_VERSION: ${RUNVERSE_VERSION:-} # set by scripts/deploy.sh
+        RUNVERSE_COMMIT: ${RUNVERSE_COMMIT:-}
     restart: unless-stopped
     depends_on:
       piston:
@@ -65,6 +69,8 @@ services:
       dockerfile: web/Dockerfile
       args:
         LANDING: ${RUNVERSE_LANDING:-false} # true also serves the landing page
+        RUNVERSE_VERSION: ${RUNVERSE_VERSION:-}
+        RUNVERSE_COMMIT: ${RUNVERSE_COMMIT:-}
     restart: unless-stopped
     depends_on: [api]
     ports:

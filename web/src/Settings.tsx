@@ -138,6 +138,10 @@ export function SettingsDialog({ onClose, onError }: { onClose: () => void; onEr
           ))}
         </dl>
       </Section>
+
+      <p className="text-muted-foreground font-mono text-[11px]">
+        Runverse {__RUNVERSE_VERSION__}{__RUNVERSE_COMMIT__ && ` · ${__RUNVERSE_COMMIT__}`}
+      </p>
     </Modal>
   );
 }
