@@ -94,7 +94,7 @@ Shortcuts: `Ctrl+Enter` run, `Ctrl+P` go to a file or run a command, `Ctrl+B` fi
 - When all slots are taken you wait in a short queue. Each visitor can create a limited number of projects per hour and run a few at once.
 - Projects can download packages (npm, Composer, pip, git) but cannot send email or reach other servers' private networks. Mining and heavy traffic are stopped.
 
-What we keep: only what you create (code, files, databases) and only until its link expires, plus your IP address next to each project to enforce the limits above, deleted with the project. No account, no analytics, no ads, no tracking cookies. Don't put real secrets or personal data in a trial project.
+What we keep: only what you create (code, files, databases) and only until its link expires, plus your IP address next to each project to enforce the limits above, deleted with the project. If a project is stopped for abuse (mining, flooding), that IP is kept in the abuse record so it can be blocked. No account, no analytics, no ads, no tracking cookies. Don't put real secrets or personal data in a trial project.
 
 For real work, host your own copy: it is the same software, without these limits.
 
