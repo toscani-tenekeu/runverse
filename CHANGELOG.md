@@ -2,6 +2,13 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.1.1 (2026-12-03)
+
+### Changed
+- Previews keep cookie names (Laravel 419 fix); workspaces are deleted completely ([#48](https://github.com/toscani-tenekeu/runverse/pull/48))
+- Landing page and README: projects, databases, fresh screenshots ([#50](https://github.com/toscani-tenekeu/runverse/pull/50))
+- My projects, dev server autostart, extend, recovery key ([#47](https://github.com/toscani-tenekeu/runverse/pull/47))
+
 ## 1.1.0 (2026-12-03)
 
 ### Changed
