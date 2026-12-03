@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { load, save } from './storage';
 
 // Share links created from this browser. The token is what allows deleting a link early.
-export interface SharedLink { id: string; language: string; expiresAt: number; token: string }
+export interface SharedLink { id: string; language: string; expiresAt: number; token: string; workspace?: boolean }
 
 const KEY = 'rv-links';
 const EVENT = 'rv-links-change';

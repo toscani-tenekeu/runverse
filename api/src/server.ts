@@ -4,7 +4,11 @@ import rateLimit from '@fastify/rate-limit';
 import { LANGUAGES, byId } from './languages.js';
 import { execute, runtimes, type PistonRuntime } from './piston.js';
 import { COOKIE, isEnabled, checkLogin, initAuth, newSession, username, validSession } from './auth.js';
-import { deleteSnippet, getSnippet, purgeExpired, saveSnippet, type Snippet } from './db.js';
+import { deleteSnippet, getSnippet, purgeExpired, saveSnippet, checkToken, type Snippet } from './db.js';
+import { WS } from './workspace/config.js';
+import { bindAddress, destroy, initWorkspaces } from './workspace/runtime.js';
+import { guardDatabaseRoutes, registerWorkspaces, workspaceUpgrade } from './workspace/routes.js';
+import { startPreviewServer } from './workspace/preview.js';
 import { harnessFor, splitResponse, type HttpRequest } from './harness.js';
 import { dbRoutes, reconnectRunning } from './db/index.js';
 
@@ -300,12 +304,20 @@ app.post<{ Body: Snippet & { expiresIn: string } }>('/api/snippets', {
 app.get<{ Params: { id: string } }>('/api/snippets/:id', async (req, reply) => {
   const snippet = /^[a-z0-9]{8}$/.test(req.params.id) && getSnippet(req.params.id);
   if (!snippet) return reply.code(404).send({ message: 'This link has expired or never existed.' });
+  // A project workspace's files live on disk: the editor loads them from /api/workspaces/<id>.
+  if (snippet.kind === 'workspace') return { kind: 'workspace', language: snippet.language, files: [], folders: [], stdin: '', expiresAt: snippet.expiresAt };
   return snippet;
 });
 
 app.delete<{ Params: { id: string }; Headers: { 'x-delete-token'?: string } }>('/api/snippets/:id', async (req, reply) => {
   const token = req.headers['x-delete-token'];
-  const ok = /^[a-z0-9]{8}$/.test(req.params.id) && typeof token === 'string' && deleteSnippet(req.params.id, token);
+  const valid = /^[a-z0-9]{8}$/.test(req.params.id) && typeof token === 'string';
+  // Deleting a workspace's link deletes the workspace: its container, network and files.
+  if (valid && getSnippet(req.params.id)?.kind === 'workspace' && checkToken(req.params.id, token)) {
+    await destroy(req.params.id);
+    return reply.code(204).send();
+  }
+  const ok = valid && deleteSnippet(req.params.id, token);
   if (!ok) return reply.code(404).send({ message: 'This link was not found, or you cannot delete it.' });
   return reply.code(204).send();
 });
@@ -318,6 +330,7 @@ app.setErrorHandler<{ validation?: unknown; statusCode?: number; message: string
 });
 
 // Databases of each workspace (sidecar containers), under /api/ws/:id/db.
+guardDatabaseRoutes(app);
 await app.register(dbRoutes);
 void reconnectRunning().catch(err => app.log.warn(err, 'could not rejoin database networks'));
 
@@ -326,4 +339,15 @@ const purge = () => { const n = purgeExpired(); if (n) app.log.info(`deleted ${n
 purge();
 setInterval(purge, HOUR).unref();
 
-await app.listen({ host: '0.0.0.0', port: Number(process.env.PORT ?? 3000) });
+await registerWorkspaces(app);
+await initWorkspaces(app.log);
+
+// With workspaces on, listen only on the API's own network: workspace networks (which the API joins
+// to reach dev servers) must not reach the API.
+const host = await bindAddress();
+app.server.on('upgrade', workspaceUpgrade);
+await app.listen({ host, port: Number(process.env.PORT ?? 3000) });
+if (WS.enabled) {
+  startPreviewServer(host, WS.previewPort);
+  app.log.info(`previews on ${host}:${WS.previewPort} for ${WS.previewUrl}`);
+}

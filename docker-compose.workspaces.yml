@@ -1,0 +1,24 @@
+# Project workspaces: real, persistent projects with a shell and a dev server preview.
+# Turn on with, in .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.workspaces.yml
+#   WORKSPACES=true
+# after the one-time host setup (./scripts/workspaces-host.sh) and building the images and
+# templates (./scripts/workspaces.sh build). See scripts/workspaces.sh for every setting.
+services:
+  api:
+    environment:
+      WORKSPACES: ${WORKSPACES:-true}
+      WS_ROOT: /ws
+      WS_HOST_ROOT: ${WS_HOST_ROOT:-/var/lib/runverse-ws}
+      WS_INSTANCE: ${WS_INSTANCE:-runverse} # names and labels this install's workspace containers
+      WS_PREVIEW_URL: ${WS_PREVIEW_URL:-https://{id}-{port}.run.kmerhosting.com}
+      WS_MAX_RUNNING: ${WS_MAX_RUNNING:-12}
+      WS_MEMORY_MB: ${WS_MEMORY_MB:-1536}
+      WS_CPUS: ${WS_CPUS:-1}
+      WS_DISK_MB: ${WS_DISK_MB:-3072}
+      WS_IDLE_MINUTES: ${WS_IDLE_MINUTES:-30}
+      WS_RUNTIME: ${WS_RUNTIME:-runsc}
+    # The Docker socket comes from docker-compose.yml. Code in a workspace never sees it: it runs in
+    # gVisor, as a normal user, with no capabilities, on a network that can't reach the API.
+    volumes:
+      - ${WS_HOST_ROOT:-/var/lib/runverse-ws}:/ws

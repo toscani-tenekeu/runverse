@@ -1,5 +1,6 @@
 // Client for /api/ws/:id/db — the Databases panel.
 import { load, save } from '../storage';
+import { workspaceToken } from '../project/api';
 
 export type EngineId = 'mariadb' | 'postgres' | 'mongo' | 'redis' | 'sqlite';
 export type SqlEngine = 'mariadb' | 'postgres' | 'sqlite';
@@ -65,7 +66,7 @@ export function devWorkspaceId(): string {
 async function call<T>(ws: string, path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(`/api/ws/${encodeURIComponent(ws)}/db${path}`, {
     method: init?.method ?? (init?.body ? 'POST' : 'GET'),
-    headers: init?.body !== undefined ? { 'content-type': 'application/json' } : undefined,
+    headers: { ...(init?.body !== undefined ? { 'content-type': 'application/json' } : {}), 'x-workspace-token': workspaceToken(ws) ?? '' },
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
   if (res.status === 401) dispatchEvent(new Event('rv-unauthorized'));
@@ -132,7 +133,8 @@ export type DbApi = ReturnType<typeof dbApi>;
 
 /** Downloads a file from an export URL (keeps the session cookie, shows errors as text). */
 export async function download(url: string) {
-  const res = await fetch(url);
+  const ws = /^\/api\/ws\/([^/]+)\//.exec(url)?.[1];
+  const res = await fetch(url, { headers: { 'x-workspace-token': (ws && workspaceToken(decodeURIComponent(ws))) || '' } });
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? `Export failed (${res.status}).`);
   const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'export';
   saveBlob(await res.blob(), name);
