@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.2.0 (2026-12-03)
+
+### Changed
+- Capacity, fair sharing and abuse limits for open workspaces ([#54](https://github.com/toscani-tenekeu/runverse/pull/54))
+
 ## 1.1.2 (2026-12-03)
 
 ### Changed
