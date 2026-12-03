@@ -2,6 +2,17 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.1.0 (2026-12-03)
+
+### Changed
+- Previews on rv-<id>-<port>.kmerhosting.com, cookies fenced in, unknown hosts 404 ([#44](https://github.com/toscani-tenekeu/runverse/pull/44))
+- Project workspaces: persistent, sandboxed cloud IDE projects ([#42](https://github.com/toscani-tenekeu/runverse/pull/42))
+- Databases in each workspace: MariaDB, PostgreSQL, MongoDB, Redis, SQLite ([#40](https://github.com/toscani-tenekeu/runverse/pull/40))
+- README: Hosting section (host77, /opt/runverse, Cloudflare Tunnel) ([#37](https://github.com/toscani-tenekeu/runverse/pull/37))
+- Java package: keep a three-part version so Piston can parse it ([#39](https://github.com/toscani-tenekeu/runverse/pull/39))
+- Use VS Code style file/folder icons and real language logos ([#34](https://github.com/toscani-tenekeu/runverse/pull/34))
+- Match litePanel: round icon buttons, search field and palette, square activity bar ([#32](https://github.com/toscani-tenekeu/runverse/pull/32))
+
 ## 1.0.0 (2026-12-03)
 
 ### Added
