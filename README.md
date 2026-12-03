@@ -185,6 +185,20 @@ It fast-forwards `main`, stops unless `main` is exactly at the release tag, stop
 
 The running version is at `GET /api/version` (`{"version":"1.0.0","commit":"abc1234"}`, open even with sign-in on) and at the bottom of the editor's Settings.
 
+## Hosting
+
+runverse.kmerhosting.com runs on host77 from `/opt/runverse` (a checkout of `main`, with `.env` next to it: `RUNVERSE_BIND=127.0.0.1`, `RUNVERSE_PORT=8095`). Nothing on the host proxies it: a Cloudflare Tunnel (`cloudflared`, a systemd service installed with `cloudflared service install <token>`) sends `runverse.kmerhosting.com` to `http://127.0.0.1:8095`, and Cloudflare terminates TLS. The stack does not use or touch the host's nginx or anything else on that machine.
+
+To deploy a release there:
+
+```bash
+ssh host77
+cd /opt/runverse && ./scripts/deploy.sh          # or ./scripts/deploy.sh v1.2.0
+./scripts/languages.sh all                       # only for a new install or new languages/frameworks
+```
+
+Logs: `docker compose logs --tail 50 api frontend` in `/opt/runverse`, and `journalctl -u cloudflared` for the tunnel.
+
 ## Contributing
 
 Issues and pull requests are welcome. Read [CONTRIBUTING.md](https://github.com/toscani-tenekeu/runverse/blob/main/CONTRIBUTING.md) to get started, and report vulnerabilities privately as described in [SECURITY.md](https://github.com/toscani-tenekeu/runverse/blob/main/SECURITY.md).
