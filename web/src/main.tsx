@@ -11,6 +11,7 @@ import { Workspace, Logo, draftKey, starter } from './Workspace';
 import { takePendingWorkspace } from './import';
 import { load } from './storage';
 import { NewProject } from './project/NewProject';
+import { MyProjects } from './project/MyProjects';
 import { ProjectWorkspace } from './project/ProjectWorkspace';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -103,6 +104,7 @@ function StartPage() {
       <div className="mx-auto grid max-w-4xl gap-8 px-6 py-12">
         <Brand />
         <h1 className="text-2xl font-semibold tracking-tight">What do you want to build?</h1>
+        <MyProjects />
         <NewProject />
         {groups.map(group => {
           const items = data.filter(l => l.group === group.id);

@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { PassThrough } from 'node:stream';
-import { checkToken, deleteSnippet, getSnippet, saveSnippet } from '../db.js';
+import { checkToken, deleteSnippet, getSnippet, saveSnippet, setLinkExpiry } from '../db.js';
 import { isEnabled as authOn, validSession } from '../auth.js';
 import { WS, containerName, previewUrl } from './config.js';
 import { execCollect, execInput } from './docker.js';
@@ -10,10 +10,13 @@ import { FsError, clean, list, makeDir, move, readFile, remove, writeFile, zipTo
 import { BusyError, createFiles, destroy, getWorkspace, isRunning, onStop, restart, start, stop, touch } from './runtime.js';
 import { dropSessions, handleTerminal } from './terminal.js';
 import { availableTemplates, templateById } from './templates.js';
+import { copyDevSettings, forgetDevSettings, registerDevServer } from './devserver.js';
 
 const ID = /^[a-z0-9]{8}$/;
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const EXPIRY: Record<string, number> = { '1d': DAY, '7d': 7 * DAY, '15d': 15 * DAY, '20d': 20 * DAY, '30d': 30 * DAY };
+/** A project lives at most this long from today: extending can't go past it (the longest link anyone can make). */
+const MAX_LIFE = Math.max(...Object.values(EXPIRY));
 
 type Req = FastifyRequest<{ Params: { id: string }; Querystring: { path?: string; raw?: string } }>;
 
@@ -91,6 +94,7 @@ export async function registerWorkspaces(app: FastifyInstance) {
     const link = saveSnippet({ language: w.ws.template, files: [], folders: [], stdin: '' }, EXPIRY[req.body?.expiresIn ?? '7d'], 'workspace');
     try {
       await createFiles(link.id, w.ws.template, w.id);
+      copyDevSettings(w.id, link.id);
     } catch (e) {
       deleteSnippet(link.id, link.deleteToken);
       req.log.error(e);
@@ -108,7 +112,46 @@ export async function registerWorkspaces(app: FastifyInstance) {
       owner: w.owner, running: await isRunning(w.id),
       previewUrl: previewUrl(w.id, 0).replace(/-0\./, '-{port}.'),
       idleMinutes: Math.round(WS.idleMs / 60_000),
+      maxDays: Math.round(MAX_LIFE / DAY),
     };
+  });
+
+  // The owner keeps the project longer: `days` more, but never past MAX_LIFE from now.
+  app.post<{ Params: { id: string }; Body: { days: number } }>('/api/workspaces/:id/extend', {
+    schema: { body: { type: 'object', required: ['days'], additionalProperties: false, properties: { days: { type: 'integer', minimum: 1, maximum: 30 } } } },
+    config: { rateLimit: { max: 30, timeWindow: '1 hour' } },
+  }, async (req, reply) => {
+    const w = load(req as unknown as Req, reply, true);
+    if (!w) return;
+    const now = Date.now();
+    const cap = now + MAX_LIFE;
+    const next = Math.min(Math.max(w.link.expiresAt, now) + req.body.days * DAY, cap);
+    // Less than an hour more is no extension: the project is already at the limit.
+    if (next < w.link.expiresAt + HOUR) {
+      return reply.code(400).send({ message: `This project already lives as long as it can (${Math.round(MAX_LIFE / DAY)} days from today).`, expiresAt: w.link.expiresAt });
+    }
+    if (!setLinkExpiry(w.id, next)) return reply.code(404).send({ message: 'This workspace has expired or never existed.' });
+    return { expiresAt: next, maxExpiresAt: cap };
+  });
+
+  // "Import a project": the recovery key (the link's owner token, 144 random bits) gives ownership to
+  // another browser. Strictly rate-limited per address, so keys can't be guessed here; never logged.
+  app.post<{ Params: { id: string }; Body: { key: string } }>('/api/workspaces/:id/claim', {
+    schema: {
+      body: {
+        type: 'object', required: ['key'], additionalProperties: false,
+        properties: { key: { type: 'string', minLength: 24, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' } },
+      },
+    },
+    config: { rateLimit: { max: 10, timeWindow: '1 hour' } },
+  }, async (req, reply) => {
+    const { id } = req.params;
+    const link = ID.test(id) ? getSnippet(id) : undefined;
+    const ws = link?.kind === 'workspace' ? getWorkspace(id) : undefined;
+    // One answer for a wrong key and for a project that doesn't exist: nothing to learn by probing.
+    if (!link || !ws || !checkToken(id, req.body.key)) return reply.code(403).send({ message: 'That link and recovery key do not match a project.' });
+    const t = templateById(ws.template);
+    return { id, expiresAt: link.expiresAt, template: { id: ws.template, name: t?.name ?? ws.template } };
   });
 
   for (const [action, fn] of [['start', start], ['stop', stop], ['restart', restart]] as const) {
@@ -148,6 +191,7 @@ export async function registerWorkspaces(app: FastifyInstance) {
     const w = load(req, reply, true);
     if (!w) return;
     await destroy(w.id);
+    forgetDevSettings(w.id);
     return reply.code(204).send();
   });
 
@@ -215,6 +259,8 @@ export async function registerWorkspaces(app: FastifyInstance) {
       return { ok: true };
     } catch (e) { return fail(reply, e); }
   });
+
+  registerDevServer(app, load as never);
 
   app.get('/api/workspaces/:id/zip', async (req: Req, reply) => {
     const w = load(req, reply);

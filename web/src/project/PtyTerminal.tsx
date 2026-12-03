@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Maximize2, Minimize2, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Terminal as XTerm } from '@xterm/xterm';
@@ -39,7 +39,8 @@ const themeNow = () => {
   };
 };
 
-interface Session { key: number; title: string; sid?: string }
+// view 'dev': the "dev server" tab, which follows the background dev server's log (closing it leaves the server running).
+interface Session { key: number; title: string; sid?: string; view?: 'dev' }
 // Shells survive a page reload for a couple of minutes: remember which ones this tab had.
 const stored = (id: string): Session[] => { try { return JSON.parse(sessionStorage.getItem(`rv-terms-${id}`) ?? '[]'); } catch { return []; } };
 const store = (id: string, list: Session[]) => { try { sessionStorage.setItem(`rv-terms-${id}`, JSON.stringify(list)); } catch { /* not kept */ } };
@@ -51,6 +52,8 @@ export interface PtyTerminalHandle {
   run: (command: string) => void;
   /** Puts a command on the prompt without running it (Enter runs it). */
   type: (command: string) => void;
+  /** Shows the "dev server" tab (opening it if needed). `focus`: also activate it. */
+  showDev: (focus?: boolean) => void;
 }
 
 interface Props {
@@ -61,10 +64,12 @@ interface Props {
   onMaximize: () => void;
   onClose: () => void;
   onActivity: () => void; // output arrived: files may have changed
+  /** Controls shown above the "dev server" tab (status, Stop/Restart, settings). */
+  devBar?: ReactNode;
 }
 
 export const PtyTerminal = forwardRef<PtyTerminalHandle, Props>(function PtyTerminal(
-  { workspaceId, enabled, visible, maximized, onMaximize, onClose, onActivity }, ref,
+  { workspaceId, enabled, visible, maximized, onMaximize, onClose, onActivity, devBar }, ref,
 ) {
   const [sessions, setSessions] = useState<Session[]>(() => stored(workspaceId));
   const [active, setActive] = useState(() => sessions[0]?.key ?? 0);
@@ -83,6 +88,13 @@ export const PtyTerminal = forwardRef<PtyTerminalHandle, Props>(function PtyTerm
     setSessions(s => [...s, { key, title: `bash ${key}` }]);
     setActive(key);
   };
+  const showDev = (focus = true) => {
+    const dev = sessions.find(s => s.view === 'dev');
+    if (dev) { if (focus) setActive(dev.key); return; }
+    const key = nextKey.current++;
+    setSessions(s => [...s, { key, title: 'dev server', view: 'dev' }]);
+    if (focus || !sessions.length) setActive(key);
+  };
   const close = (key: number) => setSessions(s => {
     handles.current.get(key)?.hangUp();
     const rest = s.filter(x => x.key !== key);
@@ -91,13 +103,17 @@ export const PtyTerminal = forwardRef<PtyTerminalHandle, Props>(function PtyTerm
   });
 
   // The first terminal opens by itself once the workspace runs.
-  useEffect(() => { if (enabled && visible && sessions.length === 0) add(); }, [enabled, visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (enabled && visible && !sessions.some(s => !s.view)) add(); }, [enabled, visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const put = (command: string) => {
-    const h = handles.current.get(live.current.active);
+    // Commands go to a shell, never to the dev server's log.
+    const cur = sessions.find(s => s.key === live.current.active);
+    const target = cur && !cur.view ? cur.key : sessions.find(s => !s.view)?.key;
+    if (target !== undefined && target !== live.current.active) setActive(target);
+    const h = target !== undefined ? handles.current.get(target) : undefined;
     if (h) { h.send(command); h.focus(); owned.current = true; } else add(command);
   };
-  useImperativeHandle(ref, () => ({ run: command => put(command + '\r'), type: put }));
+  useImperativeHandle(ref, () => ({ run: command => put(command + '\r'), type: put, showDev }));
   // Shortcuts from other panels (the Databases panel's "php artisan migrate"…) arrive as an event:
   // the command is put on the prompt, ready to run with Enter.
   useEffect(() => {
@@ -162,13 +178,14 @@ export const PtyTerminal = forwardRef<PtyTerminalHandle, Props>(function PtyTerm
         <PanelAction label={maximized ? 'Restore panel size' : 'Maximize panel'} onClick={onMaximize}>{maximized ? <Minimize2 /> : <Maximize2 />}</PanelAction>
         <PanelAction label="Hide terminal (Ctrl+`)" keepFocus onClick={onClose}><ChevronDown /></PanelAction>
       </div>
+      {enabled && devBar && sessions.find(s => s.key === active)?.view === 'dev' && devBar}
       <div className="relative min-h-0 flex-1">
         {!enabled && (
           <p className="text-muted-foreground p-4 text-sm">The terminal works once the workspace is running.</p>
         )}
         {enabled && sessions.map(s => (
           <Shell
-            key={s.key} workspaceId={workspaceId} shown={s.key === active && visible} sid={s.sid}
+            key={s.key} workspaceId={workspaceId} shown={s.key === active && visible} sid={s.sid} view={s.view}
             onSession={sid => setSessions(list => list.map(x => (x.key === s.key ? { ...x, sid } : x)))}
             onReady={h => {
               handles.current.set(s.key, h);
@@ -176,7 +193,7 @@ export const PtyTerminal = forwardRef<PtyTerminalHandle, Props>(function PtyTerm
               if (cmd) { pending.current.delete(s.key); setTimeout(() => h.send(cmd), 300); }
             }}
             onGone={() => handles.current.delete(s.key)}
-            onTitle={title => setSessions(list => list.map(x => (x.key === s.key ? { ...x, title } : x)))}
+            onTitle={title => { if (!s.view) setSessions(list => list.map(x => (x.key === s.key ? { ...x, title } : x))); }}
             onActivity={onActivity}
           />
         ))}
@@ -185,8 +202,8 @@ export const PtyTerminal = forwardRef<PtyTerminalHandle, Props>(function PtyTerm
   );
 });
 
-function Shell({ workspaceId, shown, sid, onSession, onReady, onGone, onTitle, onActivity }: {
-  workspaceId: string; shown: boolean; sid?: string;
+function Shell({ workspaceId, shown, sid, view, onSession, onReady, onGone, onTitle, onActivity }: {
+  workspaceId: string; shown: boolean; sid?: string; view?: 'dev';
   onSession: (sid: string) => void;
   onReady: (h: ShellHandle) => void;
   onGone: () => void;
@@ -218,7 +235,7 @@ function Shell({ workspaceId, shown, sid, onSession, onReady, onGone, onTitle, o
     const send = (s: string) => { if (ws?.readyState === WebSocket.OPEN) ws.send(enc.encode(s)); };
     const connect = () => {
       ended = false;
-      ws = new WebSocket(terminalUrl(workspaceId, term.cols, term.rows) + (session.current ? `&session=${session.current}` : ''));
+      ws = new WebSocket(terminalUrl(workspaceId, term.cols, term.rows, view) + (session.current ? `&session=${session.current}` : ''));
       ws.binaryType = 'arraybuffer';
       let activity: ReturnType<typeof setTimeout> | undefined;
       ws.onmessage = e => {
@@ -249,7 +266,9 @@ function Shell({ workspaceId, shown, sid, onSession, onReady, onGone, onTitle, o
         if (ended) return;
         ended = true;
         cb.current.onGone();
-        term.write('\r\n\x1b[2m[The shell ended. Press Enter to start a new one.]\x1b[0m\r\n');
+        term.write(view === 'dev'
+          ? '\r\n\x1b[2m[Not following the dev server log. Press Enter to follow it again.]\x1b[0m\r\n'
+          : '\r\n\x1b[2m[The shell ended. Press Enter to start a new one.]\x1b[0m\r\n');
       };
     };
     connect();

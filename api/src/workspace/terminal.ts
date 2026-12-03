@@ -5,6 +5,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { call, execInput, execStream } from './docker.js';
 import { containerName } from './config.js';
 import { start, touch } from './runtime.js';
+import { DEV_LOG_COMMAND } from './devserver.js';
 
 // Real shells in the workspace: `docker exec -it` with a TTY, bridged to a WebSocket.
 // Browser -> server: binary frames are keystrokes; text frames are JSON: {type:'resize',cols,rows},
@@ -80,7 +81,8 @@ async function connect(id: string, req: IncomingMessage, ws: WebSocket) {
       AttachStdin: true, AttachStdout: true, AttachStderr: true, Tty: true,
       User: '1000:1000', WorkingDir: '/workspace',
       Env: [`COLUMNS=${cols}`, `LINES=${rows}`, 'TERM=xterm-256color', `RV_SESSION=${sid}`],
-      Cmd: ['/usr/local/bin/rv-shell'],
+      // view=dev: the "dev server" tab follows the dev server's log instead of opening a shell.
+      Cmd: q.get('view') === 'dev' ? DEV_LOG_COMMAND : ['/usr/local/bin/rv-shell'],
     });
     const stream = await execStream(execId);
     const s: Session = { sid, workspace: id, execId, stream, ws: null, replay: [], replaySize: 0 };

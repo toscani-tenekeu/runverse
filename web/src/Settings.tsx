@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 export const formatDate = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** A compact dialog shell shared by the settings, share and import dialogs. */
-function Modal({ title, description, onClose, children, footer, className }: {
+export function Modal({ title, description, onClose, children, footer, className }: {
   title: string; description?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; className?: string;
 }) {
   return (
