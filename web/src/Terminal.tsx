@@ -56,6 +56,19 @@ export function Terminal({ visible, maximized, onMaximize, onClose, files, folde
   const live = useRef({ visible, available });
   live.current = { visible, available };
 
+  // Shortcuts from other panels (the Databases panel's "php artisan migrate"…) arrive as an event: the command
+  // is put on the prompt, ready to run with Enter.
+  useEffect(() => {
+    const onRun = (e: Event) => {
+      const command = (e as CustomEvent<string>).detail;
+      if (!command) return;
+      setInput(command);
+      requestAnimationFrame(() => field.current?.focus());
+    };
+    addEventListener('rv-terminal-run', onRun);
+    return () => removeEventListener('rv-terminal-run', onRun);
+  }, []);
+
   const focusField = () => {
     const el = field.current;
     if (!el || !live.current.visible || !live.current.available) return;
