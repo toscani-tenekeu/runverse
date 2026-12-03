@@ -377,19 +377,29 @@ export async function sweepOrphans(): Promise<string[]> {
     try { await fn(); } catch (e) { errors.push(`${what}: ${(e as Error).message}`); }
   };
   const nameId = (n: string) => /^\/?rvw-([a-z0-9]{8})(-[a-z]+)?$/.exec(n)?.[1];
+  // Objects without an instance label (database sidecars made before 1.1.1, stray rvw-* objects) belong to
+  // the install named on their workspace network, if that network is still there.
+  const networks = await call<{ Name: string; Labels: Record<string, string> | null }[]>('GET', '/networks');
+  const netInstance = new Map(networks.filter(n => n.Labels?.['runverse.ws.instance'])
+    .map(n => [n.Name, n.Labels!['runverse.ws.instance']] as const));
+  const ours = (labels: Record<string, string> | null | undefined, ws: string) => {
+    if (labels?.['runverse.ws.instance']) return labels['runverse.ws.instance'] === WS.instance;
+    const inst = netInstance.get(networkName(ws));
+    return inst ? inst === WS.instance : owned(labels);
+  };
   // Containers: this install's workspace containers, and stray rvw-* ones (database sidecars are below).
   await part('containers', async () => {
     for (const c of await call<{ Id: string; Names: string[]; Labels: Record<string, string> | null }[]>('GET', '/containers/json?all=1')) {
       const labels = c.Labels ?? {};
       if (labels['runverse.db'] || labels['runverse.ws.role'] === 'helper') continue;
       const ws = labels['runverse.ws'] ?? c.Names.map(nameId).find(Boolean);
-      if (ws && owned(labels) && !exists(ws) && await removeContainer(c.Id)) removed.push(`container ${c.Names[0]?.replace(/^\//, '')}`);
+      if (ws && ours(labels, ws) && !exists(ws) && await removeContainer(c.Id)) removed.push(`container ${c.Names[0]?.replace(/^\//, '')}`);
     }
   });
-  await part('databases', async () => { removed.push(...await sweepDbs(exists)); });
+  await part('databases', async () => { removed.push(...await sweepDbs(exists, ours)); });
   // Networks: rvw-<id> of workspaces that no longer exist.
   await part('networks', async () => {
-    for (const n of await call<{ Name: string; Labels: Record<string, string> | null }[]>('GET', '/networks')) {
+    for (const n of networks) {
       const ws = n.Labels?.['runverse.ws'] ?? nameId(n.Name);
       if (ws && n.Name === networkName(ws) && owned(n.Labels) && !exists(ws) && await removeNetwork(n.Name)) removed.push(`network ${n.Name}`);
     }
