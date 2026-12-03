@@ -13,12 +13,27 @@ services:
       WS_INSTANCE: ${WS_INSTANCE:-runverse} # names and labels this install's workspace containers
       WS_PREVIEW_URL: ${WS_PREVIEW_URL:-https://rv-{id}-{port}.kmerhosting.com}
       WS_APP_ORIGIN: ${WS_APP_ORIGIN:-} # e.g. https://runverse.example.com: the only page allowed to frame previews
-      WS_MAX_RUNNING: ${WS_MAX_RUNNING:-12}
+      WS_MAX_RUNNING: ${WS_MAX_RUNNING:-24} # slots; measured on 6 CPU / 12 GB, details in api/src/limits/config.ts
       WS_MEMORY_MB: ${WS_MEMORY_MB:-1536}
       WS_CPUS: ${WS_CPUS:-1}
       WS_DISK_MB: ${WS_DISK_MB:-3072}
       WS_IDLE_MINUTES: ${WS_IDLE_MINUTES:-30}
       WS_RUNTIME: ${WS_RUNTIME:-runsc}
+      WS_CREATES_PER_HOUR: ${WS_CREATES_PER_HOUR:-10}
+      # Fair sharing (api/src/limits/config.ts has every setting): waiting room, idle timeout that shrinks
+      # as slots fill up, per-visitor caps, CPU abuse throttling, disk write caps.
+      WS_QUEUE_MAX: ${WS_QUEUE_MAX:-100}
+      WS_MIN_FREE_MB: ${WS_MIN_FREE_MB:-1500}
+      WS_IDLE_BUSY_MINUTES: ${WS_IDLE_BUSY_MINUTES:-10}
+      WS_IDLE_FULL_MINUTES: ${WS_IDLE_FULL_MINUTES:-5}
+      WS_IDLE_QUEUE_MINUTES: ${WS_IDLE_QUEUE_MINUTES:-5}
+      LIMIT_RUNNING_PER_VISITOR: ${LIMIT_RUNNING_PER_VISITOR:-2}
+      LIMIT_WORKSPACES_PER_VISITOR: ${LIMIT_WORKSPACES_PER_VISITOR:-10}
+      LIMIT_DB_RUNNING_PER_WORKSPACE: ${LIMIT_DB_RUNNING_PER_WORKSPACE:-2}
+      LIMIT_TERMINALS_PER_WORKSPACE: ${LIMIT_TERMINALS_PER_WORKSPACE:-6}
+      ABUSE_CPU_MINUTES: ${ABUSE_CPU_MINUTES:-10}
+      ABUSE_CPU_STOP_MINUTES: ${ABUSE_CPU_STOP_MINUTES:-10}
+      WS_DISK_WRITE_MBPS: ${WS_DISK_WRITE_MBPS:-60}
     # The Docker socket comes from docker-compose.yml. Code in a workspace never sees it: it runs in
     # gVisor, as a normal user, with no capabilities, on a network that can't reach the API.
     volumes:
