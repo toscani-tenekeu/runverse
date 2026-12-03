@@ -26,11 +26,11 @@ export function CommandPalette({ files, activeKey, commands, onPick, onClose }: 
   const done = (fn: () => void) => { onClose(); fn(); };
   return (
     <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
-      <DialogContent showCloseButton={false} className="bg-background top-[12%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[40rem]">
+      <DialogContent showCloseButton={false} overlayClassName="bg-(--overlay-soft)" className="bg-background top-[12vh] flex max-h-[70vh] w-[40rem] max-w-[calc(100%-2rem)] translate-y-0 flex-col gap-0 overflow-hidden rounded-(--r-lg) border p-0 sm:max-w-[40rem]">
         <DialogTitle className="sr-only">Go to file or run a command</DialogTitle>
         <DialogDescription className="sr-only">Type a file name or a command.</DialogDescription>
         <Command
-          className="bg-background [&_[cmdk-group-heading]]:text-helper [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-(length:--fs-2xs) [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:tracking-wide [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group]]:px-1.5 [&_[cmdk-item]]:h-8 [&_[cmdk-item]]:py-0 [&_[cmdk-item]]:text-(length:--fs-sm) [&_[cmdk-item][data-selected=true]]:bg-layer-hover"
+          className="bg-background min-h-0 [&_[cmdk-group-heading]]:text-helper [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-(length:--fs-2xs) [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:tracking-wide [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group]]:px-1.5 [&_[cmdk-item]]:h-8 [&_[cmdk-item]]:py-0 [&_[cmdk-item]]:text-(length:--fs-sm) [&_[cmdk-item][data-selected=true]]:bg-layer-hover"
           filter={(value, search) => {
             // Files and commands are matched on their visible text; letters in order are enough.
             const v = value.toLowerCase();
@@ -42,8 +42,8 @@ export function CommandPalette({ files, activeKey, commands, onPick, onClose }: 
             return 0.5;
           }}
         >
-          <CommandInput placeholder="Go to file or run a command…" className="h-12 text-(length:--fs-md)" />
-          <CommandList className="max-h-[min(420px,60svh)]">
+          <CommandInput placeholder="Go to file or run a command…" />
+          <CommandList className="max-h-none min-h-0 flex-1">
             <CommandEmpty className="py-6 text-center text-xs">Nothing matches.</CommandEmpty>
             <CommandGroup heading="Files">
               {files.map(f => (

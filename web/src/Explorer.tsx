@@ -48,7 +48,7 @@ function Action({ label, onClick, children }: { label: string; onClick: () => vo
         <button
           type="button" aria-label={label}
           onClick={e => { e.stopPropagation(); onClick(); }}
-          className="text-muted-foreground hover:text-foreground hover:bg-layer-hover inline-flex size-6 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-(--focus) [&_svg]:size-3.5"
+          className="text-muted-foreground hover:text-foreground hover:bg-layer-hover inline-flex size-7 items-center justify-center rounded-full transition-[background-color,color] duration-(--fast) focus-visible:outline-2 focus-visible:outline-(--focus) [&_svg]:size-3.5"
         >{children}</button>
       </TooltipTrigger>
       <TooltipContent side="bottom" className="text-xs">{label}</TooltipContent>
