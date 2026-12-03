@@ -6,6 +6,7 @@ import { execute, runtimes, type PistonRuntime } from './piston.js';
 import { COOKIE, isEnabled, checkLogin, initAuth, newSession, username, validSession } from './auth.js';
 import { deleteSnippet, getSnippet, purgeExpired, saveSnippet, type Snippet } from './db.js';
 import { harnessFor, splitResponse, type HttpRequest } from './harness.js';
+import { dbRoutes, reconnectRunning } from './db/index.js';
 
 // Baked in at build time (Docker build args set by scripts/deploy.sh); package.json is the fallback.
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string };
@@ -315,6 +316,10 @@ app.setErrorHandler<{ validation?: unknown; statusCode?: number; message: string
   app.log.error(err);
   reply.code(502).send({ message: 'The code runner is not responding. Try again in a moment.' });
 });
+
+// Databases of each workspace (sidecar containers), under /api/ws/:id/db.
+await app.register(dbRoutes);
+void reconnectRunning().catch(err => app.log.warn(err, 'could not rejoin database networks'));
 
 // Expired links already can't be opened; this just frees the space.
 const purge = () => { const n = purgeExpired(); if (n) app.log.info(`deleted ${n} expired snippets`); };

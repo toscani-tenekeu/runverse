@@ -61,6 +61,10 @@ services:
       MAX_WORKSPACE_MB: ${MAX_WORKSPACE_MB:-100} # biggest workspace a run or share link can carry
     volumes:
       - runverse_data:/data
+      # Workspace databases run as sidecar containers next to each workspace, so the API talks to Docker.
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-999}" # the docker group of the host: getent group docker | cut -d: -f3
     networks: [internal]
 
   frontend:

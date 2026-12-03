@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import {
-  ChevronRight, Download, Ellipsis, Eye, Files, Focus, Loader2, Moon, PanelBottom, PanelRight, Play, RotateCcw, Search,
+  ChevronRight, Database, Download, Ellipsis, Eye, Files, Focus, Loader2, Moon, PanelBottom, PanelRight, Play, RotateCcw, Search,
   Settings as SettingsIcon, Share2, Sun, Upload,
 } from 'lucide-react';
 import { useDefaultLayout, usePanelRef, useGroupRef } from 'react-resizable-panels';
@@ -29,6 +29,9 @@ import { LanguagePicker } from './workbench/LanguagePicker';
 import { PanelAction } from './workbench/PanelAction';
 import { mod } from './workbench/keys';
 import { useMobile } from './workbench/useMobile';
+import { DatabasePanel } from './db/DatabasePanel';
+import { devWorkspaceId } from './db/api';
+import { mergeEnv } from './db/env';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub,
@@ -106,6 +109,9 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
   const zipInput = useRef<HTMLInputElement>(null);
   const [focus, setFocus] = useState(false);
   const [palette, setPalette] = useState(false);
+  // The Databases view covers the editor area while open; the editor stays mounted underneath.
+  const [dbOpen, setDbOpen] = useState(false);
+  const [dbWorkspace] = useState(devWorkspaceId);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const prefs = useEditorPrefs();
   const [shared, setShared] = useState<{ id: string; expiresAt: number } | null>(null);
@@ -355,6 +361,22 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
     return next;
   });
 
+  // The Databases panel's "Insert into .env": update the .env file (created if missing) and show it.
+  const insertEnv = (snippet: string) => {
+    const existing = files.find(f => f.name === '.env');
+    const tab = existing ?? { key: String(nextKey++), name: '.env', content: '' };
+    if (existing) setFiles(fs => fs.map(f => (f.key === existing.key ? { ...f, content: mergeEnv(f.content, snippet) } : f)));
+    else setFiles(fs => [...fs, { ...tab, content: mergeEnv('', snippet) }]);
+    setOpenKeys(k => (k.includes(tab.key) ? k : [...k, tab.key]));
+    setActive(tab.key);
+    setDbOpen(false);
+  };
+  // Laravel shortcuts from the Databases panel: open the terminal with the command ready.
+  const runInTerminal = (command: string) => {
+    termPanel.current?.expand();
+    requestAnimationFrame(() => dispatchEvent(new CustomEvent('rv-terminal-run', { detail: command })));
+  };
+
   const updateContent = (content: string) =>
     setFiles(fs => fs.map(f => (f.key === current.key ? { ...f, content } : f)));
 
@@ -467,6 +489,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
     { id: 'new-folder', label: 'New folder…', icon: <Files />, run: () => newFolder('') },
     { id: 'files', label: 'Toggle file explorer', icon: <Files />, shortcut: `${mod}+B`, run: toggleFiles },
     { id: 'side', label: `Toggle ${sideLabel.toLowerCase()} panel`, icon: <PanelRight />, shortcut: `${mod}+\\`, run: toggleSide },
+    { id: 'databases', label: 'Databases', icon: <Database />, run: () => setDbOpen(o => !o) },
     { id: 'terminal', label: 'Toggle terminal', icon: <PanelBottom />, shortcut: 'Ctrl+`', run: toggleTerminal },
     { id: 'focus', label: focus ? 'Leave focus mode' : 'Focus mode', icon: <Focus />, shortcut: `${mod}+.`, run: toggleFocus },
     { id: 'theme', label: dark ? 'Light theme' : 'Dark theme', icon: dark ? <Sun /> : <Moon />, run: () => setTheme(dark ? 'light' : 'dark') },
@@ -665,12 +688,14 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
             <ActivityButton label={`Go to file (${mod}+P)`} onClick={() => setPalette(true)}><Search /></ActivityButton>
             <ActivityButton label={`${sideLabel} (${mod}+\\)`} active={sideOpen} onClick={toggleSide}>{usesPreview ? <Eye /> : <PanelRight />}</ActivityButton>
             <ActivityButton label="Terminal (Ctrl+`)" active={termOpen} onClick={toggleTerminal}><PanelBottom /></ActivityButton>
+            <ActivityButton label="Databases" active={dbOpen} onClick={() => setDbOpen(o => !o)}><Database /></ActivityButton>
             <span className="flex-1" />
             <ActivityButton label={dark ? 'Light theme' : 'Dark theme'} onClick={() => setTheme(dark ? 'light' : 'dark')}>{dark ? <Sun /> : <Moon />}</ActivityButton>
             <ActivityButton label={`Settings (${mod}+,)`} onClick={() => setSettingsOpen(true)}><SettingsIcon /></ActivityButton>
           </nav>
         )}
 
+        <div className="relative flex min-w-0 flex-1">
         <ResizablePanelGroup
           key={mainId} orientation={mobile ? 'vertical' : 'horizontal'} id={mainId}
           defaultLayout={mainLayout.defaultLayout} onLayoutChanged={mainLayout.onLayoutChanged}
@@ -692,6 +717,15 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
             onResize={s => setSideOpen(s.inPixels > 0)}
           >{sideBox}</ResizablePanel>
         </ResizablePanelGroup>
+        {dbOpen && (
+          <div className="absolute inset-0 z-10">
+            <DatabasePanel
+              workspaceId={dbWorkspace} framework={lang.id} onClose={() => setDbOpen(false)}
+              onInsertEnv={insertEnv} onRunInTerminal={command => { setDbOpen(false); runInTerminal(command); }}
+            />
+          </div>
+        )}
+        </div>
       </div>
 
       <footer className="bg-layer text-muted-foreground flex h-7 shrink-0 items-center gap-1 border-t px-2 text-xs">
