@@ -280,7 +280,7 @@ export const ServerPreview = forwardRef<ServerPreviewHandle, Props>(function Ser
 
   const json = shown && /json/i.test(shown.type) ? prettyJson(shown.body) : null;
 
-  const icon = 'text-muted-foreground hover:text-foreground hover:bg-accent inline-flex size-6 shrink-0 items-center justify-center rounded disabled:opacity-40 [&_svg]:size-3.5';
+  const icon = 'text-muted-foreground hover:text-foreground hover:bg-layer-hover inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color] duration-(--fast) disabled:opacity-40 [&_svg]:size-3.5';
   const out = 'h-full overflow-auto bg-background p-3 font-mono text-[12.5px] whitespace-pre-wrap';
 
   return (

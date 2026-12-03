@@ -62,7 +62,7 @@ export function EditorTabs({ files, openKeys, activeKey, onSelect, onClose, onNe
               <button
                 type="button" aria-label={`Close ${f.name}`} title="Close" disabled={open.length < 2} onClick={() => onClose(f.key)}
                 className={cn(
-                  'hover:bg-layer-hover mr-1.5 inline-flex size-5 items-center justify-center rounded-sm font-normal disabled:invisible',
+                  'hover:bg-layer-hover mr-1.5 inline-flex size-5 items-center justify-center rounded-full font-normal disabled:invisible',
                   selected ? 'opacity-80' : 'opacity-0 group-hover/tab:opacity-80 focus-visible:opacity-100',
                 )}
               ><X className="size-3.5" /></button>
@@ -72,7 +72,7 @@ export function EditorTabs({ files, openKeys, activeKey, onSelect, onClose, onNe
       </div>
       <button
         type="button" title="New file" aria-label="New file" onClick={onNew}
-        className="text-muted-foreground hover:text-foreground hover:bg-layer-hover my-auto ml-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md transition-colors"
+        className="text-muted-foreground hover:text-foreground hover:bg-layer-hover my-auto ml-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color] duration-(--fast)"
       ><Plus className="size-4" /></button>
     </div>
   );

@@ -619,9 +619,9 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
           {/* The command centre, like VS Code: one click to find a file or a command. */}
           <button
             type="button" onClick={() => setPalette(true)}
-            className="bg-layer hover:border-border-strong text-muted-foreground mx-auto hidden h-8 w-full max-w-[26rem] items-center gap-2 rounded-lg border pr-1.5 pl-3 text-(length:--fs-sm) transition-colors md:flex"
+            className="bg-layer hover:border-border-strong text-muted-foreground mx-auto hidden h-9 w-[min(26rem,40vw)] cursor-text items-center gap-2 rounded-(--r) border pr-1.5 pl-3 text-(length:--fs-base) transition-colors md:flex"
           >
-            <Search className="size-3.5" />
+            <Search className="size-4 shrink-0" />
             <span className="truncate">Search files and commands</span>
             <Kbd className="ml-auto h-5 text-[10px]">{mod} P</Kbd>
           </button>
@@ -635,7 +635,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label="More"><Ellipsis /></Button>
+              <Button variant="ghost" size="icon-sm" className="md:hidden rounded-full size-10 text-foreground hover:bg-layer-hover transition-[background-color] duration-(--fast) [&_svg]:size-5" aria-label="More"><Ellipsis /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuItem onSelect={() => setImportOpen(true)}><Download />Import…</DropdownMenuItem>
@@ -660,7 +660,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
 
       <div className="flex min-h-0 flex-1">
         {!focus && !mobile && (
-          <nav className="bg-background flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2" aria-label="Views">
+          <nav className="bg-background flex w-12 shrink-0 flex-col items-stretch border-r" aria-label="Views">
             <ActivityButton label={`Explorer (${mod}+B)`} active={filesOpen} onClick={toggleFiles}><Files /></ActivityButton>
             <ActivityButton label={`Go to file (${mod}+P)`} onClick={() => setPalette(true)}><Search /></ActivityButton>
             <ActivityButton label={`${sideLabel} (${mod}+\\)`} active={sideOpen} onClick={toggleSide}>{usesPreview ? <Eye /> : <PanelRight />}</ActivityButton>
@@ -740,7 +740,7 @@ function TitleAction({ label, onClick, children }: { label: string; onClick: () 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground [&_svg]:size-4" aria-label={label} onClick={onClick}>{children}</Button>
+        <Button variant="ghost" size="icon-sm" className="rounded-full size-10 text-foreground hover:bg-layer-hover transition-[background-color] duration-(--fast) [&_svg]:size-5" aria-label={label} onClick={onClick}>{children}</Button>
       </TooltipTrigger>
       <TooltipContent side="bottom" className="text-xs">{label}</TooltipContent>
     </Tooltip>
@@ -753,7 +753,7 @@ function ShareMenu({ pending, onShare }: { pending: boolean; onShare: (id: Expir
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground [&_svg]:size-4" aria-label="Share" disabled={pending}>
+            <Button variant="ghost" size="icon-sm" className="rounded-full size-10 text-foreground hover:bg-layer-hover transition-[background-color] duration-(--fast) [&_svg]:size-5" aria-label="Share" disabled={pending}>
               {pending ? <Loader2 className="animate-spin" /> : <Share2 />}
             </Button>
           </DropdownMenuTrigger>
@@ -775,9 +775,9 @@ function ActivityButton({ label, active, onClick, children }: { label: string; a
         <button
           type="button" aria-label={label} aria-pressed={active} onClick={onClick}
           className={cn(
-            'relative inline-flex size-9 items-center justify-center rounded-md transition-colors [&_svg]:size-[18px]',
-            'text-muted-foreground hover:bg-layer-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-(--focus)',
-            active && 'bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand before:bg-brand before:absolute before:inset-y-2 before:-left-1.5 before:w-0.5 before:rounded-full',
+            'relative flex h-10 w-full items-center justify-center rounded-none transition-colors [&_svg]:size-5',
+            'text-foreground hover:bg-layer-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)',
+            active && 'bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] text-brand hover:bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] before:bg-brand before:absolute before:inset-y-0 before:left-0 before:w-[3px]',
           )}
         >{children}</button>
       </TooltipTrigger>
