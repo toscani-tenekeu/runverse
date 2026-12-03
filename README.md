@@ -6,7 +6,7 @@
 
 **Write. Run. That's it.**
 
-A free, open-source code editor in your browser, that you can host yourself.<br>
+A free, open-source code playground for languages and frameworks, that you can host yourself.<br>
 Run a quick program in one of 24 languages, or start a real Laravel, React or Django project with a terminal, a database and a live preview.
 
 [![Live demo](https://img.shields.io/badge/demo-runverse.kmerhosting.com-F2B630?style=flat-square)](https://runverse.kmerhosting.com)
