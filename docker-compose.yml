@@ -59,6 +59,13 @@ services:
       RUNS_PER_MINUTE: ${RUNS_PER_MINUTE:-30}
       SHARES_PER_HOUR: ${SHARES_PER_HOUR:-20}
       MAX_WORKSPACE_MB: ${MAX_WORKSPACE_MB:-100} # biggest workspace a run or share link can carry
+      # Fair sharing and abuse limits: api/src/limits/config.ts lists every setting and its default.
+      RATE_RUN_PER_MINUTE: ${RATE_RUN_PER_MINUTE:-20}
+      LIMIT_RUNS_IN_FLIGHT_PER_VISITOR: ${LIMIT_RUNS_IN_FLIGHT_PER_VISITOR:-2}
+      LIMIT_RUNS_IN_FLIGHT_TOTAL: ${LIMIT_RUNS_IN_FLIGHT_TOTAL:-24}
+      # Cloudflare Turnstile on "New project": on when both are set.
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
     volumes:
       - runverse_data:/data
       # Workspace databases run as sidecar containers next to each workspace, so the API talks to Docker.
@@ -81,6 +88,8 @@ services:
       # Host names the site answers on (space or comma separated); any other name gets a plain 404.
       # Empty: every name. Set it when a wildcard DNS name (for workspace previews) points here.
       RUNVERSE_HOSTS: ${RUNVERSE_HOSTS:-}
+      # Where the visitor's address comes from (rate limits, bans): cloudflare | proxy | direct. See docker/rv-realip.sh.
+      RUNVERSE_REAL_IP: ${RUNVERSE_REAL_IP:-proxy}
     ports:
       - "${RUNVERSE_BIND:-0.0.0.0}:${RUNVERSE_PORT:-8085}:80"
     networks: [internal]

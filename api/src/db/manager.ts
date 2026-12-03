@@ -17,6 +17,9 @@ import { closeClients, ping } from './clients.js';
 import { serviceIp, workspaceNetwork } from '../workspace/runtime.js';
 import { WS } from '../workspace/config.js';
 
+// Server databases that start together with their workspace (see api/src/limits).
+const LIMITS_RUNNING = Number(process.env.LIMIT_DB_RUNNING_PER_WORKSPACE) || 2;
+
 export const WS_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/;
 const log = (msg: string) => console.log(`[db] ${msg}`);
 
@@ -170,7 +173,8 @@ export async function removeEngine(ws: string, engine: EngineId) {
 
 /** Starts every database of a workspace (called when the workspace opens). Safe to call again. */
 export async function startDbs(ws: string) {
-  const list = records(ws).filter(r => r.engine !== 'sqlite');
+  // At most LIMIT_DB_RUNNING_PER_WORKSPACE start with the workspace (the oldest ones); the panel starts others.
+  const list = records(ws).filter(r => r.engine !== 'sqlite').sort((a, b) => a.createdAt - b.createdAt).slice(0, LIMITS_RUNNING);
   if (!list.length) return;
   await Promise.allSettled(list.map(r => serial(ws, async () => {
     const info = await docker.inspect(containerName(ws, r.engine as ServerEngine));

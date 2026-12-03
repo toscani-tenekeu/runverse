@@ -24,18 +24,20 @@ import { Button } from '@/components/ui/button';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { cn } from '@/lib/utils';
 import {
-  ApiError, deleteWorkspace, devAction, forkWorkspace, getDev, getPorts, getWorkspaceInfo, previewFor, readFile, workspaceAction, writeFile, zipUrl,
+  ApiError, deleteWorkspace, leaveQueue, type QueuePlace, devAction, forkWorkspace, getDev, getPorts, getWorkspaceInfo, previewFor, readFile, workspaceAction, writeFile, zipUrl,
   type DevInfo, type WorkspaceInfo,
 } from './api';
 import { DevServerDialog, ExtendDialog, RecoveryKeyDialog, timeLeft } from './ProjectDialogs';
 import { ProjectExplorer } from './ProjectExplorer';
 import { DatabasePanel } from '../db/DatabasePanel';
 import { PtyTerminal, type PtyTerminalHandle } from './PtyTerminal';
+import { recentlyActive } from '../limits/client';
+import { WaitingBanner, waitForSlot } from '../limits/WaitingRoom';
 
 // A project workspace: the real project on the server, a real shell, and the dev server in the preview.
 
 interface OpenFile { path: string; content: string; saved: string; binary: boolean; loading: boolean; error?: string }
-type Status = 'stopped' | 'starting' | 'running' | 'busy' | 'error';
+type Status = 'stopped' | 'starting' | 'queued' | 'running' | 'busy' | 'error';
 
 const storage = { getItem: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, setItem: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* not kept */ } } };
 // EditorTabs marks its first file as the entry file; projects have none, so the list starts with a blank.
@@ -83,11 +85,26 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
   const dirty = files.filter(f => f.content !== f.saved);
 
   // ---- Workspace container ----
+  const [place, setPlace] = useState<QueuePlace | null>(null);
+  const waiting = useRef<AbortController | null>(null);
+  useEffect(() => () => waiting.current?.abort(), []);
   const start = useCallback(async () => {
     if (!owner) return;
     setStatus('starting');
     try {
-      await workspaceAction(id, 'start');
+      const r = await workspaceAction(id, 'start');
+      if (r.queued) {
+        // Every slot is taken: wait in line; the server starts the project when its turn comes.
+        setPlace({ position: r.position ?? 1, waiting: r.waiting ?? 1, etaSeconds: r.etaSeconds ?? 60 });
+        setStatus('queued');
+        waiting.current?.abort();
+        const ctl = new AbortController();
+        waiting.current = ctl;
+        const ok = await waitForSlot(id, setPlace, ctl.signal);
+        if (ctl.signal.aborted) return;
+        setPlace(null);
+        if (!ok) { setStatus('stopped'); setStatusText('You left the line. Your files are kept.'); return; }
+      }
       setStatus('running');
     } catch (e) {
       setStatus(e instanceof ApiError && e.busy ? 'busy' : 'error');
@@ -101,12 +118,18 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
     if (!owner) return;
     const t = setInterval(async () => {
       if (document.visibilityState !== 'visible' || status !== 'running') return;
-      const r = await workspaceAction(id, 'heartbeat').catch(() => null);
-      if (r && !r.running) { setStatus('stopped'); setStatusText(`Stopped after ${info.idleMinutes} minutes without activity. Your files are kept.`); }
+      // An open tab nobody touches doesn't keep the workspace awake (others may be waiting for a slot).
+      const r = await workspaceAction(id, 'heartbeat', recentlyActive()).catch(() => null);
+      if (r && !r.running) { setStatus('stopped'); setStatusText('Stopped after a while without activity (sooner when Runverse is busy). Your files are kept.'); }
     }, 60_000);
     return () => clearInterval(t);
   }, [id, owner, status, info.idleMinutes]);
 
+  const leave = async () => {
+    waiting.current?.abort();
+    await leaveQueue(id).catch(() => {});
+    setPlace(null); setStatus('stopped'); setStatusText('You left the line. Your files are kept.');
+  };
   const stop = async () => { await workspaceAction(id, 'stop').catch(() => {}); setStatus('stopped'); setStatusText('Stopped. Your files are kept.'); };
   const restart = async () => {
     setStatus('starting');
@@ -408,8 +431,8 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
     </aside>
   );
 
-  const statusDot = status === 'running' ? 'ok' : status === 'starting' ? 'busy' : status === 'stopped' ? '' : 'bad';
-  const statusWord = { running: 'Running', starting: 'Starting…', stopped: 'Stopped', busy: 'Busy', error: 'Error' }[status];
+  const statusDot = status === 'running' ? 'ok' : status === 'starting' || status === 'queued' ? 'busy' : status === 'busy' ? 'warn' : status === 'stopped' ? '' : 'bad';
+  const statusWord = { running: 'Running', starting: 'Starting…', queued: 'Waiting for a slot', stopped: 'Stopped', busy: 'Busy', error: 'Error' }[status];
 
   return (
     <div className="bg-background flex h-svh flex-col">
@@ -454,8 +477,9 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
         )}
       </header>
 
+      {status === 'queued' && place && <WaitingBanner place={place} onLeave={leave} />}
       {(status === 'busy' || status === 'error' || (status === 'stopped' && statusText)) && (
-        <div className={cn('flex items-center gap-3 border-b px-4 py-2 text-sm', status === 'stopped' ? 'bg-layer' : 'bg-destructive/10')}>
+        <div className={cn('flex items-center gap-3 border-b px-4 py-2 text-sm', status === 'error' ? 'bg-destructive/10' : 'bg-layer')}>
           <span className="flex-1">{statusText}</span>
           {owner && <Button size="sm" variant="outline" onClick={start}>{status === 'stopped' ? 'Start' : 'Try again'}</Button>}
         </div>

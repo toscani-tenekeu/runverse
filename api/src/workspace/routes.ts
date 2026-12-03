@@ -170,7 +170,8 @@ export async function registerWorkspaces(app: FastifyInstance) {
     const w = load(req, reply, true);
     if (!w) return;
     const up = await isRunning(w.id);
-    if (up) touch(w.id);
+    // x-rv-active: 0 means the tab is open but nobody typed, clicked or scrolled for a while: not activity.
+    if (up && req.headers['x-rv-active'] !== '0') touch(w.id);
     return { running: up };
   });
 

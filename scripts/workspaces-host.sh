@@ -3,7 +3,9 @@
 #   1. gVisor (runsc) registered as a Docker runtime
 #   2. an XFS file system with project quotas for workspace files (one quota per workspace)
 #   3. a firewall table that keeps workspaces away from the host and private networks
-# Safe to run again. Settings: WS_ROOT (default /var/lib/runverse-ws), WS_STORAGE_GB (default 100).
+# Safe to run again. Settings: WS_ROOT (default /var/lib/runverse-ws), WS_STORAGE_GB (default 100),
+# bandwidth per workspace in MB/s: RV_WS_UP_MBYTES (4, burst RV_WS_UP_BURST_MBYTES 64) and
+# RV_WS_DOWN_MBYTES (16, burst RV_WS_DOWN_BURST_MBYTES 512).
 set -euo pipefail
 WS_ROOT=${WS_ROOT:-/var/lib/runverse-ws}
 WS_STORAGE_GB=${WS_STORAGE_GB:-100}
@@ -52,6 +54,14 @@ table inet runverse_ws {
     elements = { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12,
                  192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/3 }
   }
+  # Ports of crypto-mining pools (stratum). Workspaces have no business connecting out to them.
+  set mining_ports {
+    type inet_service
+    elements = { 3333, 3334, 3335, 3336, 3357, 4444, 5555, 5588, 6666, 7777, 9999, 14433, 14444, 45560, 45700 }
+  }
+  # One token bucket per workspace bridge for bandwidth (RV_WS_UP_MBYTES / RV_WS_DOWN_MBYTES per second).
+  set up_bw { type ifname; size 65535; flags dynamic, timeout; timeout 10m; }
+  set down_bw { type ifname; size 65535; flags dynamic, timeout; timeout 10m; }
   chain input {
     type filter hook input priority filter - 5; policy accept;
     iifname "rvw*" ct state established,related accept
@@ -61,15 +71,22 @@ table inet runverse_ws {
     type filter hook forward priority filter - 5; policy accept;
     # Same workspace network (workspace <-> its databases, the API's preview connection).
     iifname "rvw*" oifname "rvw*" accept
+    # Bandwidth per workspace, both ways, before established traffic is let through: a big burst so
+    # npm/composer/pip installs run at full speed, then a steady cap (no flooding from a workspace).
+    iifname "rvw*" update @up_bw { iifname limit rate over UP_RATE mbytes/second burst UP_BURST mbytes } counter drop
+    oifname "rvw*" update @down_bw { oifname limit rate over DOWN_RATE mbytes/second burst DOWN_BURST mbytes } counter drop
     iifname "rvw*" ct state established,related accept
     iifname "rvw*" ip daddr @blocked4 counter drop
     iifname "rvw*" meta nfproto ipv6 counter drop
     iifname "rvw*" tcp dport { 25, 465, 587 } counter drop
+    iifname "rvw*" tcp dport @mining_ports counter drop
     # Burst-friendly cap on new outbound connections per workspace (npm install opens many).
     iifname "rvw*" ct state new meter rvws_conn { ip saddr limit rate over 40/second burst 400 packets } counter drop
   }
 }
 NFT
+sed -i -e "s/UP_RATE/${RV_WS_UP_MBYTES:-4}/" -e "s/UP_BURST/${RV_WS_UP_BURST_MBYTES:-64}/" \
+  -e "s/DOWN_RATE/${RV_WS_DOWN_MBYTES:-16}/" -e "s/DOWN_BURST/${RV_WS_DOWN_BURST_MBYTES:-512}/" /etc/runverse/workspaces.nft
 cat > /etc/systemd/system/runverse-ws-firewall.service <<'UNIT'
 [Unit]
 Description=Runverse workspace firewall

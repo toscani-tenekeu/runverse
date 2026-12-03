@@ -11,6 +11,8 @@ import { guardDatabaseRoutes, registerWorkspaces, workspaceUpgrade } from './wor
 import { startPreviewServer } from './workspace/preview.js';
 import { harnessFor, splitResponse, type HttpRequest } from './harness.js';
 import { dbRoutes, reconnectRunning } from './db/index.js';
+import { registerLimits } from './limits/index.js';
+import { visitor } from './limits/identity.js';
 
 // Baked in at build time (Docker build args set by scripts/deploy.sh); package.json is the fallback.
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string };
@@ -32,6 +34,8 @@ const app = Fastify({ logger: { level: 'info' }, trustProxy: true, bodyLimit: Ma
 
 await app.register(rateLimit, {
   global: false,
+  // The visitor's address from nginx (CF-Connecting-IP behind the tunnel), IPv6 per /64: see limits/identity.ts.
+  keyGenerator: req => visitor(req).key,
   errorResponseBuilder: (_req, ctx) => ({
     statusCode: 429,
     error: 'Too many requests',
@@ -40,6 +44,8 @@ await app.register(rateLimit, {
 });
 
 initAuth();
+// Fair sharing and abuse limits (api/src/limits): before every route, so their hooks see all requests.
+await registerLimits(app);
 
 // With sign-in on, everything except the health check, the version and the auth routes needs a session.
 app.addHook('onRequest', async (req, reply) => {

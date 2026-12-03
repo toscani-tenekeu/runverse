@@ -63,6 +63,14 @@ const hostDir = (id: string) => `${WS.hostRoot}/ws/${id}`;
 // ---- Activity: a workspace nobody used for WS_IDLE_MINUTES is stopped (its files stay). ----
 const lastActive = new Map<string, number>();
 export const touch = (id: string) => { lastActive.set(id, Date.now()); };
+export const lastActivity = (id: string) => lastActive.get(id);
+
+/** Set by the limits module (api/src/limits): the idle limit, a gate before a start, and a step after it. */
+export const hooks = {
+  idleLimitMs: () => WS.idleMs,
+  canStart: async (_id: string): Promise<void> => {},
+  afterStart: async (_id: string): Promise<void> => {},
+};
 
 function run(cmd: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -275,6 +283,7 @@ export function start(id: string): Promise<void> {
       if (!ws) throw new Error('This workspace does not exist.');
       const state = await inspect(id);
       if (state?.State.Running) { await connectApi(ws); touch(id); return; }
+      await hooks.canStart(id);
       const busy = await running();
       if (busy.length >= WS.maxRunning) throw new BusyError(`All ${WS.maxRunning} workspace slots are in use right now. Try again in a few minutes.`);
       await ensureNetwork(ws);
@@ -282,6 +291,7 @@ export function start(id: string): Promise<void> {
       await call('POST', `/containers/${containerName(id)}/start`, undefined, [204, 304]);
       await connectApi(ws);
       touch(id);
+      await hooks.afterStart(id).catch(() => {});
       void startDbs(id).catch(() => {}); // the panel shows their progress
       onStart.forEach(fn => fn(id, ws.template));
     })().finally(() => starting.delete(id));
@@ -492,7 +502,7 @@ export async function initWorkspaces(log: { info: (m: string) => void; error: (m
       for (const id of await running()) {
         const at = lastActive.get(id);
         if (at === undefined) { touch(id); continue; }
-        if (Date.now() - at > WS.idleMs) { log.info(`workspace ${id} idle, stopping`); await stop(id).catch(e => log.error(e)); }
+        if (Date.now() - at > hooks.idleLimitMs()) { log.info(`workspace ${id} idle, stopping`); await stop(id).catch(e => log.error(e)); }
       }
       for (const { id } of deadWorkspaces.all(Date.now()) as { id: string }[]) {
         try { log.info(`workspace ${id} expired or deleted, removed: ${(await destroy(id)).join(', ')}`); } catch (e) { log.error(e); }

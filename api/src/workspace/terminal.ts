@@ -6,6 +6,7 @@ import { call, execInput, execStream } from './docker.js';
 import { containerName } from './config.js';
 import { start, touch } from './runtime.js';
 import { DEV_LOG_COMMAND } from './devserver.js';
+import { LIMITS } from '../limits/config.js';
 
 // Real shells in the workspace: `docker exec -it` with a TTY, bridged to a WebSocket.
 // Browser -> server: binary frames are keystrokes; text frames are JSON: {type:'resize',cols,rows},
@@ -13,7 +14,7 @@ import { DEV_LOG_COMMAND } from './devserver.js';
 // Server -> browser: binary frames are screen output; text frames {type:'session',id}, {type:'exit'}, {type:'error',message}.
 // A shell outlives its WebSocket for a while, so reloading the page reattaches to it (dev server still running).
 
-const MAX_PER_WORKSPACE = 8;
+const MAX_PER_WORKSPACE = LIMITS.terminalsPerWorkspace;
 const DETACHED_MS = 2 * 60_000;
 const REPLAY_BYTES = 64 * 1024;
 

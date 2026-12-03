@@ -23,3 +23,4 @@ RUN if [ "$LANDING" = "true" ]; then \
     fi && rm -rf /tmp/landing /tmp/nginx.*.conf
 COPY --from=build /app/dist/ /usr/share/nginx/html/app/
 COPY --chmod=755 docker/rv-hosts.sh /docker-entrypoint.d/05-rv-hosts.sh
+COPY --chmod=755 docker/rv-realip.sh /docker-entrypoint.d/06-rv-realip.sh

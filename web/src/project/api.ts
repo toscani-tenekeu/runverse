@@ -1,4 +1,5 @@
 import { load } from '../storage';
+import { turnstileToken } from '../limits/client';
 import type { SharedLink } from '../links';
 import type { Expiry } from '../api';
 
@@ -22,7 +23,8 @@ export interface FileData { size: number; binary: boolean; mtime: number; conten
 export const workspaceToken = (id: string) => (load<SharedLink[]>('rv-links') ?? []).find(l => l.id === id)?.token;
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public busy = false) { super(message); }
+  /** `limit`: which fair-sharing limit answered (rate, running, workspaces, queue, banned, flagged, databases…). */
+  constructor(public status: number, message: string, public busy = false, public limit?: string) { super(message); }
 }
 
 async function req<T>(id: string | null, path: string, init: RequestInit = {}): Promise<T> {
@@ -34,20 +36,29 @@ async function req<T>(id: string | null, path: string, init: RequestInit = {}): 
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({ message: `The server returned ${res.status}.` }));
   if (res.status === 401) dispatchEvent(new Event('rv-unauthorized'));
-  if (!res.ok) throw new ApiError(res.status, body.message ?? `The server returned ${res.status}.`, !!body.busy);
+  if (!res.ok) throw new ApiError(res.status, body.message ?? `The server returned ${res.status}.`, !!body.busy || res.status === 429, body.limit);
   return body as T;
 }
 
 const q = (path: string) => `?path=${encodeURIComponent(path)}`;
 
 export const getTemplates = () => req<{ enabled: boolean; templates: Template[]; idleMinutes: number }>(null, '/templates');
-export const createWorkspace = (template: string, expiresIn: Expiry) =>
-  req<{ id: string; expiresAt: number; deleteToken: string }>(null, '', { method: 'POST', body: JSON.stringify({ template, expiresIn }) });
-export const forkWorkspace = (id: string, expiresIn: Expiry = '7d') =>
-  req<{ id: string; expiresAt: number; deleteToken: string }>(id, `/${id}/fork`, { method: 'POST', body: JSON.stringify({ expiresIn }) });
+// New projects and copies pass the Turnstile check when the server has it on.
+const human = async (): Promise<Record<string, string>> => {
+  const token = await turnstileToken();
+  return token ? { 'x-turnstile-token': token } : {};
+};
+export const createWorkspace = async (template: string, expiresIn: Expiry) =>
+  req<{ id: string; expiresAt: number; deleteToken: string }>(null, '', { method: 'POST', body: JSON.stringify({ template, expiresIn }), headers: await human() });
+export const forkWorkspace = async (id: string, expiresIn: Expiry = '7d') =>
+  req<{ id: string; expiresAt: number; deleteToken: string }>(id, `/${id}/fork`, { method: 'POST', body: JSON.stringify({ expiresIn }), headers: await human() });
 export const getWorkspaceInfo = (id: string) => req<WorkspaceInfo>(id, `/${id}`);
-export const workspaceAction = (id: string, action: 'start' | 'stop' | 'restart' | 'heartbeat') =>
-  req<{ running: boolean }>(id, `/${id}/${action}`, { method: 'POST' });
+/** A place in the waiting room: when every slot is taken, starting a workspace waits in line. */
+export interface QueuePlace { position: number; waiting: number; etaSeconds: number }
+export const workspaceAction = (id: string, action: 'start' | 'stop' | 'restart' | 'heartbeat', active = true) =>
+  req<{ running: boolean; queued?: boolean } & Partial<QueuePlace>>(id, `/${id}/${action}`, { method: 'POST', headers: active ? {} : { 'x-rv-active': '0' } });
+export const getQueuePlace = (id: string) => req<{ running: boolean; queued: boolean } & Partial<QueuePlace>>(id, `/${id}/queue`);
+export const leaveQueue = (id: string) => req<{ left: boolean }>(id, `/${id}/queue`, { method: 'DELETE' });
 export const deleteWorkspace = (id: string) => req<void>(id, `/${id}`, { method: 'DELETE' });
 export const listDir = (id: string, path: string) => req<{ entries: Entry[]; truncated: boolean }>(id, `/${id}/tree${q(path)}`);
 export const readFile = (id: string, path: string) => req<FileData>(id, `/${id}/file${q(path)}`);
