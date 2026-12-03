@@ -10,7 +10,7 @@ import { FsError, clean, list, makeDir, move, readFile, remove, writeFile, zipTo
 import { BusyError, createFiles, destroy, getWorkspace, isRunning, onStop, restart, start, stop, touch } from './runtime.js';
 import { dropSessions, handleTerminal } from './terminal.js';
 import { availableTemplates, templateById } from './templates.js';
-import { copyDevSettings, forgetDevSettings, registerDevServer } from './devserver.js';
+import { copyDevSettings, registerDevServer } from './devserver.js';
 
 const ID = /^[a-z0-9]{8}$/;
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -190,8 +190,8 @@ export async function registerWorkspaces(app: FastifyInstance) {
   app.delete('/api/workspaces/:id', async (req: Req, reply) => {
     const w = load(req, reply, true);
     if (!w) return;
-    await destroy(w.id);
-    forgetDevSettings(w.id);
+    // Everything goes, dev server settings included. If a step fails, the link is already expired and the reaper finishes the job.
+    await destroy(w.id).catch(e => req.log.error(e));
     return reply.code(204).send();
   });
 

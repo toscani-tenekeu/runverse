@@ -314,7 +314,7 @@ app.delete<{ Params: { id: string }; Headers: { 'x-delete-token'?: string } }>('
   const valid = /^[a-z0-9]{8}$/.test(req.params.id) && typeof token === 'string';
   // Deleting a workspace's link deletes the workspace: its container, network and files.
   if (valid && getSnippet(req.params.id)?.kind === 'workspace' && checkToken(req.params.id, token)) {
-    await destroy(req.params.id);
+    await destroy(req.params.id).catch(e => req.log.error(e)); // the reaper finishes a failed delete
     return reply.code(204).send();
   }
   const ok = valid && deleteSnippet(req.params.id, token);

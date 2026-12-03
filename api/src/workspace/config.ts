@@ -35,6 +35,16 @@ export const WS = {
 };
 
 export const containerName = (id: string) => `${WS.instance}-ws-${id}`;
+
+/**
+ * Is this Docker object (by its labels) one of this install's? Installs sharing a Docker host each have their
+ * own WS_INSTANCE. Objects without the label (database sidecars made before 1.1.1, stray rvw-* objects)
+ * belong to the default install, "runverse".
+ */
+export const owned = (labels: Record<string, string> | null | undefined) => {
+  const instance = labels?.['runverse.ws.instance'];
+  return instance ? instance === WS.instance : WS.instance === 'runverse';
+};
 // Database sidecars (added by the databases feature) join this network under these names.
 export const networkName = (id: string) => `rvw-${id}`;
 export const bridgeName = (id: string) => `rvw${id}`; // Linux limit: 15 characters; the firewall matches "rvw*"

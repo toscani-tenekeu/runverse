@@ -15,6 +15,7 @@ import { DbError, fail } from './errors.js';
 import { files } from './files.js';
 import { closeClients, ping } from './clients.js';
 import { serviceIp, workspaceNetwork } from '../workspace/runtime.js';
+import { WS } from '../workspace/config.js';
 
 export const WS_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/;
 const log = (msg: string) => console.log(`[db] ${msg}`);
@@ -74,7 +75,7 @@ async function create(r: DbRecord) {
     Hostname: d.host,
     Env: d.env(r),
     ...(d.cmd ? { Cmd: d.cmd(r) } : {}),
-    Labels: { 'runverse.db': '1', 'runverse.workspace': r.ws, 'runverse.engine': e },
+    Labels: { 'runverse.db': '1', 'runverse.workspace': r.ws, 'runverse.engine': e, 'runverse.ws.instance': WS.instance },
     HostConfig: {
       Memory: memory, MemorySwap: memory, NanoCpus: Math.round(LIMITS.cpus * 1e9), PidsLimit: LIMITS.pids,
       Mounts: [disk.mountFor(name, d.data)],
@@ -216,6 +217,12 @@ export async function stopEngine(ws: string, engine: ServerEngine) {
     await docker.stop(name, 15);
     await disk.release(name);
   });
+}
+
+/** The workspace was deleted: drop what is kept in memory about it. */
+export function forget(ws: string) {
+  joined.delete(networkName(ws));
+  for (const e of ['mariadb', 'postgres', 'mongo', 'redis', 'sqlite'] as EngineId[]) { jobs.delete(jobKey(ws, e)); failures.delete(jobKey(ws, e)); }
 }
 
 // The workspaces module connects and disconnects the API (it also uses the network for previews).

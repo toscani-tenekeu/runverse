@@ -146,6 +146,13 @@ export async function removeVolume(name: string) {
   if (![204, 404].includes(res.status)) throw dockerError(res);
 }
 
+/** Names of the volumes whose name contains `name`. */
+export async function listVolumes(name: string): Promise<string[]> {
+  const filters = encodeURIComponent(JSON.stringify({ name: [name] }));
+  const r = await json<{ Volumes: { Name: string }[] | null }>('GET', `/volumes?filters=${filters}`);
+  return (r.Volumes ?? []).map(v => v.Name);
+}
+
 export async function imageExists(image: string) {
   return (await call('GET', `/images/${encodeURIComponent(image)}/json`)).status === 200;
 }

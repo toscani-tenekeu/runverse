@@ -84,10 +84,6 @@ export function deleteSnippet(id: string, token: string): boolean {
   if (!checkToken(id, token)) return false;
   return Number(remove.run(id).changes) > 0;
 }
-
-const expiredWorkspaces = db.prepare(`SELECT id FROM snippets WHERE kind = 'workspace' AND expires_at <= ?`);
-export const listExpiredWorkspaces = () => (expiredWorkspaces.all(Date.now()) as { id: string }[]).map(r => r.id);
-
 const setExpiry = db.prepare('UPDATE snippets SET expires_at = ? WHERE id = ? AND expires_at > ?');
 /** Moves a live link's expiry (extending a project workspace). False if the link is gone. */
 export const setLinkExpiry = (id: string, expiresAt: number) => Number(setExpiry.run(expiresAt, id, Date.now()).changes) > 0;

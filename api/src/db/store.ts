@@ -30,9 +30,11 @@ const selectOne = db.prepare('SELECT * FROM workspace_dbs WHERE ws = ? AND engin
 const insert = db.prepare('INSERT INTO workspace_dbs (ws, engine, password, root_password, disk_mb, created_at) VALUES (?, ?, ?, ?, ?, ?)');
 const del = db.prepare('DELETE FROM workspace_dbs WHERE ws = ? AND engine = ?');
 const workspaces = db.prepare('SELECT DISTINCT ws FROM workspace_dbs');
+const delAll = db.prepare('DELETE FROM workspace_dbs WHERE ws = ?');
 
 export const records = (ws: string) => (selectAll.all(ws) as Record<string, unknown>[]).map(row);
 export const record = (ws: string, engine: EngineId) => { const r = selectOne.get(ws, engine) as Record<string, unknown> | undefined; return r && row(r); };
 export const addRecord = (r: DbRecord) => insert.run(r.ws, r.engine, r.password, r.rootPassword, r.diskMb, r.createdAt);
 export const removeRecord = (ws: string, engine: EngineId) => del.run(ws, engine);
 export const allWorkspaces = () => (workspaces.all() as { ws: string }[]).map(r => r.ws);
+export const removeAllRecords = (ws: string) => Number(delAll.run(ws).changes);
