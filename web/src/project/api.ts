@@ -8,6 +8,12 @@ export interface WorkspaceInfo {
   id: string; template: Template; expiresAt: number; owner: boolean; running: boolean;
   previewUrl: string; // with {port} to fill in
   idleMinutes: number;
+  /** A project lives at most this many days from today (extending stops there). */
+  maxDays: number;
+}
+export interface DevInfo {
+  autostart: boolean; command: string; defaultCommand: string;
+  state: 'running' | 'stopped' | 'exited'; exitCode?: number;
 }
 export interface Entry { name: string; type: 'dir' | 'file' | 'link'; heavy?: boolean }
 export interface FileData { size: number; binary: boolean; mtime: number; content: string | null }
@@ -51,9 +57,19 @@ export const fsOp = (id: string, op: 'mkdir' | 'move' | 'delete', path: string, 
   req<{ ok: true }>(id, `/${id}/fs`, { method: 'POST', body: JSON.stringify({ op, path, ...(to !== undefined ? { to } : {}) }) });
 export const zipUrl = (id: string, path = '') => `/api/workspaces/${id}/zip${q(path)}`;
 export const rawUrl = (id: string, path: string) => `/api/workspaces/${id}/file${q(path)}&raw=1`;
-export const terminalUrl = (id: string, cols: number, rows: number) => {
+export const terminalUrl = (id: string, cols: number, rows: number, view?: 'dev') => {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${location.host}/api/workspaces/${id}/terminal?token=${encodeURIComponent(workspaceToken(id) ?? '')}&cols=${cols}&rows=${rows}`;
+  return `${proto}//${location.host}/api/workspaces/${id}/terminal?token=${encodeURIComponent(workspaceToken(id) ?? '')}&cols=${cols}&rows=${rows}${view ? `&view=${view}` : ''}`;
 };
 export const previewFor = (info: WorkspaceInfo, port: number) => info.previewUrl.replace('{port}', String(port));
+export const extendWorkspace = (id: string, days: number) =>
+  req<{ expiresAt: number; maxExpiresAt: number }>(id, `/${id}/extend`, { method: 'POST', body: JSON.stringify({ days }) });
+/** Checks a recovery key (another browser's owner key) without storing anything. */
+export const claimWorkspace = (id: string, key: string) =>
+  req<{ id: string; expiresAt: number; template: { id: string; name: string } }>(null, `/${id}/claim`, { method: 'POST', body: JSON.stringify({ key }) });
+export const getDev = (id: string) => req<DevInfo>(id, `/${id}/dev`);
+export const saveDev = (id: string, s: { autostart: boolean; command: string }) =>
+  req<{ autostart: boolean; command: string }>(id, `/${id}/dev`, { method: 'PUT', body: JSON.stringify(s) });
+export const devAction = (id: string, action: 'start' | 'stop' | 'restart') =>
+  req<Pick<DevInfo, 'state' | 'exitCode'>>(id, `/${id}/dev/${action}`, { method: 'POST' });
 export const getPorts = (id: string) => req<{ running: boolean; ports: number[] }>(id, `/${id}/ports`);

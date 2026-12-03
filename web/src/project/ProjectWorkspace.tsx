@@ -2,16 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import {
-  Copy, Database, Download, ExternalLink, Eye, Files, Loader2, Moon, PanelBottom, Play, Power, RefreshCw, RotateCcw, Settings as SettingsIcon,
+  Copy, Database, KeyRound, Download, ExternalLink, Eye, Files, Loader2, Moon, PanelBottom, Play, Power, RefreshCw, RotateCcw, Settings as SettingsIcon,
   Square, Sun, Trash2,
 } from 'lucide-react';
+import { load } from '../storage';
 import { useDefaultLayout, useGroupRef, usePanelRef } from 'react-resizable-panels';
 import { toast } from 'sonner';
 import { CodeEditor } from '../CodeEditor';
 import { Breadcrumbs, EditorTabs } from '../EditorTabs';
 import type { FileTab } from '../Explorer';
 import { useDialog } from '../Dialog';
-import { forgetLink, linkUrl, rememberLink } from '../links';
+import { forgetLink, linkUrl, rememberLink, updateLink, type SharedLink } from '../links';
 import { modeForFile } from '../modes';
 import { useEditorPrefs } from '../prefs';
 import { SettingsDialog, formatDate } from '../Settings';
@@ -23,9 +24,10 @@ import { Button } from '@/components/ui/button';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { cn } from '@/lib/utils';
 import {
-  ApiError, deleteWorkspace, forkWorkspace, getPorts, getWorkspaceInfo, previewFor, readFile, workspaceAction, writeFile, zipUrl,
-  type WorkspaceInfo,
+  ApiError, deleteWorkspace, devAction, forkWorkspace, getDev, getPorts, getWorkspaceInfo, previewFor, readFile, workspaceAction, writeFile, zipUrl,
+  type DevInfo, type WorkspaceInfo,
 } from './api';
+import { DevServerDialog, ExtendDialog, RecoveryKeyDialog, timeLeft } from './ProjectDialogs';
 import { ProjectExplorer } from './ProjectExplorer';
 import { DatabasePanel } from '../db/DatabasePanel';
 import { PtyTerminal, type PtyTerminalHandle } from './PtyTerminal';
@@ -70,6 +72,13 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
   const [dbOpen, setDbOpen] = useState(false);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const terminal = useRef<PtyTerminalHandle>(null);
+  const [expiresAt, setExpiresAt] = useState(info.expiresAt);
+  const [extendOpen, setExtendOpen] = useState(false);
+  const [devOpen, setDevOpen] = useState(false);
+  // The owner's link in this browser: "last opened" for My projects, and the recovery key shown once.
+  const [myLink] = useState(() => (load<SharedLink[]>('rv-links') ?? []).find(l => l.id === id));
+  const [keyOpen, setKeyOpen] = useState(() => !!(owner && myLink && !myLink.keyShown));
+  useEffect(() => { if (owner) updateLink(id, { openedAt: Date.now(), expiresAt: info.expiresAt }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const current = files.find(f => f.path === active) ?? null;
   const dirty = files.filter(f => f.content !== f.saved);
 
@@ -102,6 +111,35 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
   const restart = async () => {
     setStatus('starting');
     try { await workspaceAction(id, 'restart'); setStatus('running'); } catch (e) { setStatus('error'); setStatusText(e instanceof Error ? e.message : 'Restart failed.'); }
+  };
+
+  // ---- Dev server (runs in the background under a supervisor; "Start on open" restarts it with the workspace) ----
+  const [dev, setDev] = useState<DevInfo | null>(null);
+  const refreshDev = useCallback(async () => {
+    if (!owner) return null;
+    const d = await getDev(id).catch(() => null);
+    if (d) setDev(d);
+    return d;
+  }, [id, owner]);
+  useEffect(() => {
+    if (status !== 'running' || !owner) return;
+    let first = true;
+    const check = async () => {
+      const d = await refreshDev();
+      // Started with the workspace: show its log in the "dev server" tab.
+      if (first && d && (d.autostart || d.state !== 'stopped')) terminal.current?.showDev(d.autostart);
+      first = false;
+    };
+    void check();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void refreshDev(); }, 10_000);
+    return () => clearInterval(t);
+  }, [status, owner, refreshDev]);
+  const devDo = async (action: 'start' | 'stop' | 'restart') => {
+    if (action !== 'stop') { termPanel.current?.expand(); terminal.current?.showDev(); }
+    try {
+      const r = await devAction(id, action);
+      setDev(d => (d ? { ...d, ...r } : d));
+    } catch (e) { toast(e instanceof Error ? e.message : 'That did not work.'); }
   };
 
   // ---- Files ----
@@ -178,7 +216,9 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
   const [previewPath, setPreviewPath] = useState('/');
   const [previewKey, setPreviewKey] = useState(0);
   useEffect(() => {
-    if (status !== 'running') return;
+    // Stopped: nothing listens any more, so the dev server is "new" again when the workspace comes back
+    // (the preview then reloads by itself).
+    if (status !== 'running') { setPorts([]); return; }
     let alive = true;
     const poll = async () => {
       const r = await getPorts(id).catch(() => null);
@@ -261,7 +301,13 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
     if (!ok) return;
     try { await deleteWorkspace(id); forgetLink(id); navigate({ to: '/editor' }); } catch (e) { toast(e instanceof Error ? e.message : 'Could not delete it.'); }
   };
-  const runDev = () => { termPanel.current?.expand(); terminal.current?.run(template.dev); };
+  // Run: a project with a dev server starts it in the background (its log in the "dev server" tab);
+  // a plain program (node index.js, go run .) runs in the terminal.
+  const runDev = () => {
+    termPanel.current?.expand();
+    if (template.port && owner) { if (dev?.state === 'running') terminal.current?.showDev(); else void devDo('start'); return; }
+    terminal.current?.run(template.dev);
+  };
 
   const tabs: FileTab[] = useMemo(() => [NO_ENTRY, ...files.map(f => ({ key: f.path, name: f.path, content: '' }))], [files]);
 
@@ -305,6 +351,23 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
           ref={terminal} workspaceId={id} enabled={owner && status === 'running'} visible={termOpen}
           maximized={termMax} onMaximize={maximizeTerminal} onClose={() => termPanel.current?.collapse()}
           onActivity={() => setTick(t => t + 1)}
+          devBar={dev && (
+            <div className="bg-layer flex h-9 shrink-0 items-center gap-2 border-b px-3 text-xs" aria-label="Dev server">
+              <span className="inline-flex items-center gap-1.5 font-medium" aria-live="polite">
+                <span className={cn('lp-dot', dev.state === 'running' ? 'ok' : dev.state === 'exited' && dev.exitCode ? 'bad' : '')} />
+                {dev.state === 'running' ? 'Running' : dev.state === 'exited' ? `Exited (code ${dev.exitCode})` : 'Stopped'}
+              </span>
+              <code className="text-muted-foreground min-w-0 flex-1 truncate font-mono" title={dev.command}>{dev.command || 'No command set'}</code>
+              {dev.autostart && <span className="text-helper hidden sm:inline">Starts on open</span>}
+              {dev.state === 'running'
+                ? <>
+                  <Button variant="outline" size="xs" onClick={() => devDo('restart')}><RotateCcw />Restart</Button>
+                  <Button variant="outline" size="xs" onClick={() => devDo('stop')}><Square />Stop</Button>
+                </>
+                : <Button size="xs" disabled={!dev.command} onClick={() => devDo('start')}><Play />Start</Button>}
+              <PanelAction label="Dev server settings" onClick={() => setDevOpen(true)}><SettingsIcon /></PanelAction>
+            </div>
+          )}
         />
       </ResizablePanel>
     </ResizablePanelGroup>
@@ -334,8 +397,9 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
           <p className="text-muted-foreground bg-chrome h-full p-4 text-sm">The preview shows your dev server once the workspace is running.</p>
         ) : !port ? (
           <div className="bg-chrome text-muted-foreground grid h-full content-center justify-items-center gap-3 p-4 text-center text-sm">
-            <p>Start a dev server in the terminal and it shows up here.</p>
-            {owner && template.port && <Button size="sm" onClick={runDev}><Play />{template.dev}</Button>}
+            <p>Start a dev server and it shows up here.</p>
+            {owner && template.port && <Button size="sm" onClick={runDev}><Play />Start the dev server</Button>}
+            {owner && template.port && <button type="button" className="text-link hover:text-brand-hover text-xs" onClick={() => { void refreshDev(); setDevOpen(true); }}>Start it whenever the workspace opens</button>}
           </div>
         ) : (
           <iframe key={previewKey} title="Preview" src={previewSrc} className="h-full w-full border-0" allow="clipboard-read; clipboard-write; fullscreen" />
@@ -356,7 +420,12 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
         </a>
         <span className="text-(length:--fs-sm) font-semibold">{template.name}</span>
         <span className="text-muted-foreground inline-flex items-center gap-1.5 px-2 text-xs" aria-live="polite"><span className={cn('lp-dot', statusDot)} />{statusWord}</span>
-        <span className="text-helper hidden truncate text-xs lg:inline">Link works until {formatDate(info.expiresAt)}</span>
+        {owner ? (
+          <button
+            type="button" onClick={() => setExtendOpen(true)} title={`${timeLeft(expiresAt)}. Keep it longer`}
+            className="text-helper hover:text-foreground hover:bg-layer-hover hidden h-7 truncate rounded-md px-1.5 text-xs underline-offset-2 hover:underline lg:inline"
+          >Link works until {formatDate(expiresAt)}</button>
+        ) : <span className="text-helper hidden truncate text-xs lg:inline">Link works until {formatDate(expiresAt)}</span>}
         <span className="flex-1" />
         {owner ? (
           <div className="flex items-center">
@@ -368,9 +437,10 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
               : <TitleAction label="Start the workspace" onClick={start}><Power /></TitleAction>}
             <TitleAction label="Copy the link" onClick={copyLink}><Copy /></TitleAction>
             <TitleAction label="Download as .zip" onClick={() => open_(zipUrl(id), true)}><Download /></TitleAction>
+            {myLink && <TitleAction label="Recovery key (use this project in another browser)" onClick={() => setKeyOpen(true)}><KeyRound /></TitleAction>}
             <TitleAction label="Delete the workspace" onClick={remove}><Trash2 /></TitleAction>
             {template.port !== undefined || template.dev ? (
-              <Button size="sm" className="ml-1.5 h-8 gap-1.5 px-3.5 font-semibold" onClick={runDev} disabled={status !== 'running'} title={`Run ${template.dev} (${mod}+Enter)`}>
+              <Button size="sm" className="ml-1.5 h-8 gap-1.5 px-3.5 font-semibold" onClick={runDev} disabled={status !== 'running'} title={template.port ? `Start the dev server (${mod}+Enter)` : `Run ${template.dev} (${mod}+Enter)`}>
                 <Play className="fill-current" />Run
               </Button>
             ) : null}
@@ -433,6 +503,9 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
         <span className="px-1.5">{template.name}</span>
       </footer>
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onError={m => toast(m)} />}
+      {extendOpen && <ExtendDialog id={id} expiresAt={expiresAt} maxDays={info.maxDays} onClose={() => setExtendOpen(false)} onExtended={setExpiresAt} />}
+      {keyOpen && myLink && <RecoveryKeyDialog id={id} token={myLink.token} name={template.name} onClose={() => setKeyOpen(false)} />}
+      {devOpen && dev && <DevServerDialog id={id} dev={dev} onClose={() => setDevOpen(false)} onSaved={s => setDev(d => (d ? { ...d, ...s } : d))} />}
       {dialog.element}
     </div>
   );

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import {
-  ChevronRight, Database, Download, Ellipsis, Eye, Files, Focus, Loader2, Moon, PanelBottom, PanelRight, Play, RotateCcw, Search,
+  ChevronRight, Database, Download, Ellipsis, Eye, FolderGit2, FolderInput, Files, Focus, Loader2, Moon, PanelBottom, PanelRight, Play, RotateCcw, Search,
   Settings as SettingsIcon, Share2, Sun, Upload,
 } from 'lucide-react';
 import { useDefaultLayout, usePanelRef, useGroupRef } from 'react-resizable-panels';
@@ -478,6 +478,8 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
     ...EXPIRIES.map(x => ({ id: `share-${x.id}`, label: `Share a link for ${x.label}`, icon: <Share2 />, run: () => share.mutate({ code, expiresIn: x.id }) })),
     { id: 'reset', label: 'Start over from the example', icon: <RotateCcw />, run: reset },
     { id: 'settings', label: 'Settings', icon: <SettingsIcon />, shortcut: `${mod}+,`, run: () => setSettingsOpen(true) },
+    { id: 'my-projects', label: 'My projects', icon: <FolderGit2 />, run: () => navigate({ to: '/editor', hash: 'projects' }) },
+    { id: 'import-project', label: 'Import a project (link and recovery key)…', icon: <FolderInput />, run: () => navigate({ to: '/editor', hash: 'import' }) },
   ];
 
   const explorer = (

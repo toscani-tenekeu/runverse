@@ -35,7 +35,7 @@ export function NewProject() {
   return (
     <section className="grid gap-3" aria-labelledby="start-projects">
       <h2 id="start-projects" className="flex flex-wrap items-baseline gap-2">
-        <span className="text-[11px] font-semibold tracking-wider uppercase">Projects</span>
+        <span className="text-[11px] font-semibold tracking-wider uppercase">New project</span>
         <span className="text-muted-foreground text-xs">A real project with a terminal and a live dev server. Kept for</span>
         <select aria-label="Keep the project for" value={keep} onChange={e => setKeep(e.target.value as Expiry)} className="bg-background h-6 rounded-md border px-1 text-xs">
           {KEEP.map(k => <option key={k.id} value={k.id}>{k.label}</option>)}

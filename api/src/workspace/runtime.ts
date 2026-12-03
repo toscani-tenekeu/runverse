@@ -215,6 +215,8 @@ async function connectApi(ws: WorkspaceRow) {
 const starting = new Map<string, Promise<void>>();
 /** Called when a workspace stops (its shells end). */
 export const onStop: ((id: string) => void)[] = [];
+/** Called when a workspace's container has just started (not when it was already running). */
+export const onStart: ((id: string, template: string) => void)[] = [];
 
 /** Starts the workspace container (creating its network and container the first time). */
 export function start(id: string): Promise<void> {
@@ -233,6 +235,7 @@ export function start(id: string): Promise<void> {
       await connectApi(ws);
       touch(id);
       void startDbs(id).catch(() => {}); // the panel shows their progress
+      onStart.forEach(fn => fn(id, ws.template));
     })().finally(() => starting.delete(id));
     starting.set(id, p);
   }
