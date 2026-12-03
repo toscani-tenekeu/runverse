@@ -5,6 +5,10 @@ WORKDIR /app
 COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile
 COPY web/ ./
+# Shown in Settings; set by scripts/deploy.sh (vite falls back to package.json).
+ARG RUNVERSE_VERSION=""
+ARG RUNVERSE_COMMIT=""
+ENV RUNVERSE_VERSION=$RUNVERSE_VERSION RUNVERSE_COMMIT=$RUNVERSE_COMMIT
 RUN bun run build
 
 FROM nginx:1.27-alpine

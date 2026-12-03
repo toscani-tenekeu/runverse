@@ -9,6 +9,10 @@ RUN bun run build && rm -rf node_modules && bun install --frozen-lockfile --prod
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
+# Set by scripts/deploy.sh; without them /api/version falls back to package.json and "unknown".
+ARG RUNVERSE_VERSION=""
+ARG RUNVERSE_COMMIT=""
+ENV RUNVERSE_VERSION=$RUNVERSE_VERSION RUNVERSE_COMMIT=$RUNVERSE_COMMIT
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
