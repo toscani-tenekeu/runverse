@@ -3,7 +3,8 @@ source /build/lib.sh
 tmp=$(mktemp -d)
 curl -fsSL "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse" | tar -xz -C "$tmp"
 jdk=$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -1)
-V=$(sed -n 's/^JAVA_VERSION="\(.*\)"/\1/p' "$jdk/release" | sed 's/[^0-9.].*//')
+# Piston needs semver: Temurin can ship four parts (21.0.13.1), so keep the first three.
+V=$(sed -n 's/^JAVA_VERSION="\(.*\)"/\1/p' "$jdk/release" | sed 's/[^0-9.].*//' | cut -d. -f1-3)
 D=$PKG_ROOT/java/$V
 rm -rf "$D" && mkdir -p "$D" && mv "$jdk" "$D/jdk" && rm -rf "$tmp"
 rm -rf "$D/jdk/lib/src.zip" "$D/jdk/jmods" "$D/jdk/man"
