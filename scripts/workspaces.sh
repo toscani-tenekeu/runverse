@@ -31,10 +31,12 @@ images() {
 
 templates() {
   # Trusted build (our own scripts, official registries), so the normal runtime; dependencies included.
+  # The template recipes come from this checkout, so a change to them needs no image rebuild.
   install -d -o 1000 -g 1000 "$WS_HOST_ROOT/templates"
   docker run --rm -u 1000:1000 \
     --tmpfs /workspace:rw,exec,size=6g,uid=1000,gid=1000 --tmpfs /home/rv:rw,exec,size=3g,uid=1000,gid=1000 \
-    -v "$WS_HOST_ROOT/templates:/out" runverse-workspace:latest /usr/local/lib/rv-templates.sh "$@"
+    -v "$PWD/docker/workspace/rootfs/usr/local/lib/rv-templates.sh:/usr/local/lib/rv-templates.sh:ro" \
+    -v "$WS_HOST_ROOT/templates:/out" runverse-workspace:latest bash /usr/local/lib/rv-templates.sh "$@"
   ls -lh "$WS_HOST_ROOT/templates"
 }
 

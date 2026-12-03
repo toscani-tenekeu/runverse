@@ -10,7 +10,7 @@ import { FsError, clean, list, makeDir, move, readFile, remove, writeFile, zipTo
 import { BusyError, createFiles, destroy, getWorkspace, isRunning, onStop, restart, start, stop, touch } from './runtime.js';
 import { dropSessions, handleTerminal } from './terminal.js';
 import { availableTemplates, templateById } from './templates.js';
-import { copyDevSettings, registerDevServer } from './devserver.js';
+import { copyDevSettings, defaultCommand, registerDevServer, saveDevSettings } from './devserver.js';
 
 const ID = /^[a-z0-9]{8}$/;
 const HOUR = 3_600_000, DAY = 24 * HOUR;
@@ -81,6 +81,8 @@ export async function registerWorkspaces(app: FastifyInstance) {
       req.log.error(e);
       return reply.code(500).send({ message: 'The workspace could not be created. Try again in a moment.' });
     }
+    // New projects with a dev server start it when the workspace opens ("Start on open" on by default).
+    if (t.port && defaultCommand(t.id)) saveDevSettings(link.id, { autostart: true, command: defaultCommand(t.id) });
     return reply.code(201).send(link);
   });
 
