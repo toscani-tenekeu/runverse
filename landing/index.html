@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Runverse, the free open-source code playground</title>
-<meta name="description" content="Write and run code in 20+ languages and frameworks like React, Vue, Laravel and Django. Free, open source, no ads, and you can host it on your own server.">
+<title>Runverse, a free open-source code editor in your browser</title>
+<meta name="description" content="Run code in 24 languages, or start a Laravel, React, Django or Next.js project with a terminal, a database and a live preview. Free, open source, no ads, and you can host it yourself.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHN0eWxlPgogICAgLmlua3tzdHJva2U6IzE1MjMzQTtmaWxsOm5vbmV9LnBsYXl7ZmlsbDojMTUyMzNBO3N0cm9rZTojMTUyMzNBfQogICAgQG1lZGlhIChwcmVmZXJzLWNvbG9yLXNjaGVtZTpkYXJrKXsuaW5re3N0cm9rZTojRTZFQ0Y1fS5wbGF5e2ZpbGw6I0U2RUNGNTtzdHJva2U6I0U2RUNGNX19CiAgPC9zdHlsZT4KICA8cGF0aCBjbGFzcz0iaW5rIiBkPSJNMjMuOCA4LjJBMTEgMTEgMCAxIDAgMjMuOCAyMy44IiBzdHJva2Utd2lkdGg9IjQuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggY2xhc3M9InBsYXkiIGQ9Ik0xMy4yIDExLjIgMjEgMTZsLTcuOCA0Ljh6IiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjI3LjUiIGN5PSIxNiIgcj0iMy4yIiBmaWxsPSIjRjJCNjMwIi8+Cjwvc3ZnPgo=">
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#060A12" media="(prefers-color-scheme: dark)">
@@ -208,6 +208,17 @@ html.reduce .rail-track{flex-wrap:wrap;width:auto}
 .tip{position:fixed;z-index:60;max-width:240px;padding:10px 14px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:.85rem;line-height:1.4;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;box-shadow:0 12px 30px -10px rgba(8,18,38,.5)}
 .tip.show{opacity:1;transform:none}
 
+/* Screenshots and notes (projects, databases, snippets) */
+.shot{margin:clamp(32px,5vh,48px) 0 0;border-radius:14px;overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 40px 80px -40px rgba(8,18,38,.45)}
+.shot img{display:block;width:100%;height:auto}
+.shot figcaption{padding:12px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:.92rem}
+.notes{list-style:none;margin:clamp(32px,5vh,48px) 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}
+.notes li{padding:16px 0;border-top:1px solid var(--line);color:var(--muted)}
+.notes strong{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+code.k{font:500 .9em var(--mono);color:var(--ink);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);border-radius:6px;padding:1px 6px}
+.btn-ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn-ghost:hover{color:var(--bg)}
+
 /* Promise */
 .promise h2{margin-bottom:clamp(36px,6vh,56px)}
 .nevers{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
@@ -334,6 +345,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
   .sh-grid,.cta-pair{grid-template-columns:1fr}
 }
 @media (max-width:860px){
+  .notes{grid-template-columns:1fr}
   .section-head{grid-template-columns:1fr}
   .nevers li{flex-direction:column;align-items:flex-start}
   .nevers .why{text-align:left}
@@ -369,7 +381,8 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
     </a>
     <nav class="links" aria-label="Main navigation">
       <a href="#languages">Languages</a>
-      <a href="#frameworks">Frameworks</a>
+      <a href="#projects">Projects</a>
+      <a href="#databases">Databases</a>
       <a href="#self-host">Self-host</a>
     </nav>
     <div class="nav-actions">
@@ -388,7 +401,8 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
   </div>
   <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation">
     <a href="#languages">Languages</a>
-    <a href="#frameworks">Frameworks</a>
+    <a href="#projects">Projects</a>
+    <a href="#databases">Databases</a>
     <a href="#self-host">Self-host</a>
     <a href="https://github.com/toscani-tenekeu/runverse" target="_blank" rel="noopener noreferrer">GitHub</a>
     <button class="btn" type="button" data-open="langs">Open the editor</button>
@@ -407,9 +421,10 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
         <span class="line"><span>Run.</span></span>
         <span class="line"><span>That’s it.</span></span>
       </h1>
-      <p class="lede">Runverse is a free, open-source code playground. Pick one of 20+ languages or a framework like React, Laravel or Django, write your code, run it. No ads, no sign-up, and you can host it on your own server.</p>
+      <p class="lede">Runverse is a free, open-source code editor in your browser. Run a quick program in one of 24 languages, or start a real Laravel, React or Django project with a terminal, a database and a live preview. No ads, no sign-up, and you can host it on your own server.</p>
       <div class="actions">
-        <button class="btn" type="button" data-open="langs">Begin coding</button>
+        <button class="btn" type="button" data-open="langs">Run some code</button>
+        <a class="btn btn-ghost" href="/editor">Start a project</a>
       </div>
     </div>
   </section>
@@ -417,23 +432,64 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
   <!-- LANGUAGES -->
   <section class="section" id="languages">
     <div class="wrap section-head">
-      <h2>20+ languages, ready to run.</h2>
-      <p>Every program runs in an isolated environment, with its own time and memory limits. Missing a language? It installs like a package.</p>
+      <h2>24 languages, ready to run.</h2>
+      <p>Pick a language, write a few lines and press Ctrl+Enter. Your program runs in a sandbox with no network and its own time and memory limits. Type its input on the right and read the output underneath.</p>
     </div>
     <div class="rails">
       <div class="rail" data-dir="1"><ul class="rail-track" aria-label="Available languages"></ul></div>
       <div class="rail alt" data-dir="-1"><ul class="rail-track" aria-label="More available languages"></ul></div>
     </div>
+    <div class="wrap">
+      <figure class="shot">
+        <img src="/images/snippet-editor.webp" alt="A Python program in the Runverse editor, with its input and output on the right" width="1440" height="900" loading="lazy" decoding="async">
+        <figcaption>A Python program that counts words. The input box feeds it text, the output shows the result in a few hundred milliseconds.</figcaption>
+      </figure>
+    </div>
   </section>
 
-  <!-- FRAMEWORKS -->
-  <section class="section" id="frameworks">
+  <!-- PROJECTS -->
+  <section class="section" id="projects">
     <div class="wrap section-head">
-      <h2>Frameworks, with a live preview.</h2>
-      <p>Start a React, Vue or Svelte app that runs right in your browser, or a Laravel, Django, Flask, FastAPI or Express app served from the sandbox. Every page you open, form you send and fetch() you make is a real request to your code.</p>
+      <h2>Real projects, with a terminal and a live preview.</h2>
+      <p>Start a Laravel, React, Vue, Svelte, Next.js, Express, Django, Flask or FastAPI project, or plain PHP, Python, Node.js or Go. You get every file of the project, a shell, and your dev server on its own web address.</p>
     </div>
     <div class="rails">
-      <div class="rail" data-dir="1" data-list="frameworks"><ul class="rail-track" aria-label="Available frameworks"></ul></div>
+      <div class="rail" data-dir="1" data-list="projects"><ul class="rail-track" aria-label="Project templates"></ul></div>
+    </div>
+    <div class="wrap">
+      <ol class="steps">
+        <li><span><strong>Create a Laravel project</strong> from the start page.</span></li>
+        <li><span><strong>Type <code class="k">php artisan migrate</code></strong> in the terminal.</span></li>
+        <li><span><strong>Press Run.</strong> <code class="k">php artisan serve</code> starts and the page opens next to your code.</span></li>
+      </ol>
+      <figure class="shot">
+        <img src="/images/laravel-project.webp" alt="A Laravel project in Runverse: the file tree, routes/web.php, the terminal running php artisan serve, and the Laravel welcome page in the preview" width="1440" height="900" loading="lazy" decoding="async">
+      </figure>
+      <ul class="notes">
+        <li><strong>Install what you need</strong>The terminal has composer, npm, pnpm, pip and git. Run <code class="k">npm install</code> or <code class="k">composer require</code> as you would on your laptop.</li>
+        <li><strong>See changes as you save</strong>The preview shows your dev server. A Vite app updates the moment you save a file.</li>
+        <li><strong>Projects sleep, files stay</strong>Keep a project for 1, 7, 15 or 30 days. After 30 minutes without use it stops, and it starts again when you open it.</li>
+        <li><strong>Share a link</strong>Anyone with the link can look at the code and make their own copy to run. Download the whole project as a .zip at any time.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- DATABASES -->
+  <section class="section" id="databases">
+    <div class="wrap section-head">
+      <h2>A database next to your code.</h2>
+      <p>Add MariaDB, PostgreSQL, MongoDB, Redis or SQLite to a project. It runs inside the project, so only your code can reach it, and one click writes its settings into your .env file.</p>
+    </div>
+    <div class="wrap">
+      <figure class="shot">
+        <img src="/images/databases.webp" alt="The Databases panel: a MariaDB database with orders, posts, products and users tables, and 50 sample users in a data grid" width="1440" height="900" loading="lazy" decoding="async">
+      </figure>
+      <ul class="notes">
+        <li><strong>Browse and edit rows</strong>Open a table in a grid, filter it, add or change rows, or switch to the SQL tab and write your own query.</li>
+        <li><strong>Test data in one click</strong>Load sample users, posts, products and orders, or fill any table with fake names, emails and prices.</li>
+        <li><strong>Ready-made commands</strong>Table sizes, the process list, creating a user or a database: pick one, fill in a name, run it.</li>
+        <li><strong>Import and export</strong>Import a .sql dump. Export a table as CSV, JSON or SQL.</li>
+      </ul>
     </div>
   </section>
 
@@ -448,7 +504,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
         <li><span class="t">Sell what you write</span><p class="why">Your code stays yours. No tracking.</p></li>
         <li><span class="t">Hide its own code</span><p class="why">Every line of Runverse is public on GitHub.</p></li>
       </ul>
-      <p class="after">It does one thing: run your code. For free, today and ten years from now.</p>
+      <p class="after">It runs your code and your projects. For free, today and ten years from now.</p>
     </div>
   </section>
 
@@ -457,11 +513,12 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
     <div class="wrap sh-grid">
       <div>
         <h2>Your server, your platform.</h2>
-        <p>A school, a coding club or a company can run its own copy of Runverse, even without Internet access. Everything fits in a single Docker Compose file.</p>
+        <p>A school, a coding club or a company can run its own copy of Runverse. Languages need only Docker Compose. Projects and databases need one more script on the server and a few lines in .env, as the <a href="https://github.com/toscani-tenekeu/runverse#self-host">README</a> explains.</p>
         <ol class="steps">
           <li><span><strong>Clone the repo</strong> from GitHub.</span></li>
           <li><span><strong>Start the services</strong> with Docker Compose.</span></li>
-          <li><span><strong>Add the languages and frameworks</strong> you need.</span></li>
+          <li><span><strong>Add the languages</strong> you need.</span></li>
+          <li><span><strong>Turn on projects</strong> if you want them.</span></li>
         </ol>
       </div>
       <div class="terminal">
@@ -480,7 +537,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>
           <span class="cta-card__text">
             <span class="cta-card__label">Open the editor</span>
-            <span class="cta-card__hint">Pick a language or a framework and run code now</span>
+            <span class="cta-card__hint">Run a program now, or start a project</span>
           </span>
         </button>
         <a class="cta-card" href="https://github.com/toscani-tenekeu/runverse" target="_blank" rel="noopener noreferrer">
@@ -507,14 +564,15 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
           </svg>
           <span>runverse</span>
         </a>
-        <p>A free, open-source code playground for languages and frameworks, that you can host yourself.</p>
+        <p>A free, open-source code editor in your browser, for quick programs and real projects. You can host it yourself.</p>
       </div>
       <div>
         <h3>Product</h3>
         <ul>
           <li><button class="linklike" type="button" data-open="langs">Editor</button></li>
           <li><a href="#languages">Languages</a></li>
-          <li><a href="#frameworks">Frameworks</a></li>
+          <li><a href="#projects">Projects</a></li>
+          <li><a href="#databases">Databases</a></li>
           <li><a href="#self-host">Self-host</a></li>
         </ul>
       </div>
@@ -549,7 +607,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
   <div class="modal-head">
     <div>
       <h2 id="langs-title">Pick a language or a framework</h2>
-      <p>The editor opens with a starter program or project, ready to run.</p>
+      <p>The editor opens with a starter program, ready to run. For a full project with a terminal, go to the <a href="/editor">start page</a>.</p>
     </div>
     <button class="icon-btn" type="button" data-close aria-label="Close">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -577,7 +635,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
   <ol class="cmd-list"></ol>
   <div class="modal-foot">
     <p>Need all of them?</p>
-    <button class="btn btn-small" type="button" id="copy-all">Copy all 3 commands</button>
+    <button class="btn btn-small" type="button" id="copy-all">Copy all 4 commands</button>
   </div>
 </dialog>
 
@@ -644,11 +702,28 @@ window.RV_ICONS = {"html": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3
     { id: 'fastapi', name: 'FastAPI', ext: 'Python', icon: 'fastapi/fastapi-original.svg', tip: 'Typed Python APIs and pages, served from the sandbox.' },
     { id: 'express', name: 'Express', ext: 'Node.js', icon: 'express/express-original.svg', tip: 'The classic Node.js web framework, served from the sandbox.' },
   ];
+  // Project templates (a container with a terminal and a dev server). They are created from the start page.
+  const PROJECTS = [
+    { id: 'laravel', name: 'Laravel', ext: 'PHP', tip: 'Laravel with SQLite and Composer packages installed. Runs php artisan serve.' },
+    { id: 'react', name: 'React', ext: 'Vite', tip: 'Vite + React. Runs npm run dev, and the preview updates as you save.' },
+    { id: 'vue', name: 'Vue', ext: 'Vite', tip: 'Vite + Vue 3. Runs npm run dev.' },
+    { id: 'svelte', name: 'Svelte', ext: 'Vite', tip: 'Vite + Svelte. Runs npm run dev.' },
+    { id: 'next', name: 'Next.js', ext: 'TypeScript', icon: 'nextjs/nextjs-original.svg', tip: 'Next.js App Router with TypeScript and Tailwind.' },
+    { id: 'express', name: 'Express', ext: 'Node.js', tip: 'Node.js + Express, restarts when you save.' },
+    { id: 'django', name: 'Django', ext: 'Python', tip: 'Django in a virtualenv. Runs python manage.py runserver.' },
+    { id: 'flask', name: 'Flask', ext: 'Python', tip: 'Flask in a virtualenv, in debug mode.' },
+    { id: 'fastapi', name: 'FastAPI', ext: 'Python', tip: 'FastAPI + Uvicorn in a virtualenv.' },
+    { id: 'php', name: 'PHP', ext: 'PHP', tip: 'Plain PHP with the built-in web server.' },
+    { id: 'python', name: 'Python', ext: 'Python', tip: 'A plain Python program, with pip and a terminal.' },
+    { id: 'node', name: 'Node.js', ext: 'JavaScript', icon: 'nodejs/nodejs-original.svg', tip: 'A plain Node.js program, with npm and a terminal.' },
+    { id: 'go', name: 'Go', ext: 'Go', tip: 'A Go module. Runs go run .' },
+  ].map(p => ({ ...p, href: '/editor' }));
   const byId = Object.fromEntries([...LANGS, ...FRAMEWORKS].map(l => [l.id, l]));
   const COMMANDS = [
     { label: 'Clone the repo', cmd: 'git clone https://github.com/toscani-tenekeu/runverse.git' },
     { label: 'Start the services', cmd: 'cd runverse && docker compose up -d' },
-    { label: 'Add your languages and frameworks', cmd: './scripts/languages.sh cpp java python laravel' },
+    { label: 'Add your languages', cmd: './scripts/languages.sh python cpp java bash' },
+    { label: 'Optional, as root: set up the host for projects, then build their images', cmd: './scripts/workspaces-host.sh && ./scripts/workspaces.sh build' },
   ];
 
   const tileHTML = l => `<span class="tile"><img src="${(window.RV_ICONS && window.RV_ICONS[l.id]) || ICON_BASE + l.icon}" alt="" decoding="async" data-mono="${esc(l.name.slice(0, 2))}"></span>`;
@@ -801,14 +876,14 @@ window.RV_ICONS = {"html": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3
 
   /* ================= Languages rails ================= */
   const langSec = $('#languages');
-  const fwSec = $('#frameworks');
+  const fwSec = $('#projects');
   let langRail = 0;
   const rails = $$('.rail').map(r => {
     const track = $('.rail-track', r);
     const half = Math.ceil(LANGS.length / 2);
-    const list = r.dataset.list === 'frameworks' ? FRAMEWORKS : LANGS.slice(langRail * half, ++langRail * half);
+    const list = r.dataset.list === 'projects' ? PROJECTS : LANGS.slice(langRail * half, ++langRail * half);
     track.innerHTML = list.map(l => `
-      <li class="lang" data-tip="${esc(l.tip)}"><a class="lang-go" href="${EDITOR_URL(l.editor || l.id)}" aria-label="Open the ${esc(l.name)} editor">${tileHTML(l)}<span class="name">${esc(l.name)}</span><span class="ext">${l.ext}</span></a></li>`).join('');
+      <li class="lang" data-tip="${esc(l.tip)}"><a class="lang-go" href="${l.href || EDITOR_URL(l.editor || l.id)}" aria-label="${l.href ? `Start a ${esc(l.name)} project` : `Open the ${esc(l.name)} editor`}">${tileHTML(l)}<span class="name">${esc(l.name)}</span><span class="ext">${l.ext}</span></a></li>`).join('');
     return { track, dir: +r.dataset.dir, x: null, sec: r.closest('section') };
   });
   guardIcons(langSec);
@@ -884,7 +959,7 @@ window.RV_ICONS = {"html": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3
     if (!en.isIntersecting) return;
     navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + en.target.id));
   }), { rootMargin: '-45% 0px -50% 0px' });
-  ['languages', 'frameworks', 'promise', 'self-host', 'github'].forEach(id => io.observe(document.getElementById(id)));
+  ['languages', 'projects', 'databases', 'promise', 'self-host', 'github'].forEach(id => io.observe(document.getElementById(id)));
 
   // Strike-through on the promise list
   const strike = new IntersectionObserver(entries => entries.forEach(en => {
@@ -1024,8 +1099,11 @@ window.RV_ICONS = {"html": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3
     { out: '✓ api        started', cls: 'ok' },
     { out: '✓ piston     started', cls: 'ok' },
     { cmd: COMMANDS[2].cmd },
-    { out: '✓ 3 languages and Laravel installed', cls: 'ok' },
+    { out: '✓ 4 languages installed', cls: 'ok' },
     { out: 'Runverse is live at <span class="hl">http://localhost:8085</span>', cls: '', raw: true },
+    { cmd: COMMANDS[3].cmd },
+    { out: '✓ gVisor, storage and firewall ready', cls: 'ok' },
+    { out: '✓ workspace images and project templates built', cls: 'ok' },
   ];
   const termBody = $('.term-body');
   async function playTerminal() {
