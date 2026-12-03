@@ -90,12 +90,13 @@ async function connect(id: string, req: IncomingMessage, ws: WebSocket) {
       s.replay.push(chunk);
       s.replaySize += chunk.length;
       while (s.replaySize > REPLAY_BYTES && s.replay.length > 1) s.replaySize -= s.replay.shift()!.length;
-      if (s.ws?.readyState === s.ws?.OPEN) s.ws?.send(chunk, { binary: true });
+      if (s.ws && s.ws.readyState === s.ws.OPEN) s.ws.send(chunk, { binary: true });
     });
     const end = () => {
       if (!sessions.delete(sid)) return;
       clearTimeout(s.timer);
-      if (s.ws?.readyState === s.ws?.OPEN) { s.ws!.send(JSON.stringify({ type: 'exit' })); s.ws!.close(1000); }
+      // A detached session (no browser attached) has no socket: both sides would be undefined.
+      if (s.ws && s.ws.readyState === s.ws.OPEN) { s.ws.send(JSON.stringify({ type: 'exit' })); s.ws.close(1000); }
     };
     stream.on('end', end);
     stream.on('close', end);
