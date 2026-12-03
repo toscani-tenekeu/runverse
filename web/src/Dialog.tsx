@@ -70,10 +70,10 @@ function DialogBox({ req, close }: { req: Request; close: (value: string | null)
 
   return (
     <Dialog open onOpenChange={o => { if (!o) close(null); }}>
-      <DialogContent className="gap-3 p-4 sm:max-w-md" showCloseButton={false} onOpenAutoFocus={e => { if (asking) e.preventDefault(); }}>
+      <DialogContent className="gap-4 px-6 py-5 sm:max-w-md" showCloseButton={false} onOpenAutoFocus={e => { if (asking) e.preventDefault(); }}>
         <form onSubmit={submit} className="grid gap-3">
           <DialogHeader className="gap-1">
-            <DialogTitle className="text-sm">{req.title}</DialogTitle>
+            <DialogTitle>{req.title}</DialogTitle>
             {req.message
               ? <DialogDescription className="text-xs">{req.message}</DialogDescription>
               : <DialogDescription className="sr-only">{req.title}</DialogDescription>}
@@ -81,7 +81,7 @@ function DialogBox({ req, close }: { req: Request; close: (value: string | null)
           {asking && (
             <div className="grid gap-1.5">
               <Input
-                ref={input} value={value} className="h-8 font-mono text-[13px]"
+                ref={input} value={value} className="bg-layer-2 h-9 font-mono text-[13px]"
                 onChange={e => { touched.current = true; setValue(e.target.value); setError(null); }}
                 onFocus={selectName}
                 spellCheck={false} autoComplete="off" aria-invalid={!!error} aria-describedby="dialog-hint"

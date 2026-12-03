@@ -508,6 +508,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
       files={code.files} folders={folders}
       available={isServer ? lang.installed : languages.some(l => l.id === 'bash' && l.installed)}
       framework={isServer ? { id: lang.id, hint: TERMINAL_HINTS[lang.id] ?? '' } : undefined}
+      runTick={run.submittedAt + (run.isPending ? 1 : 0)}
     />
   );
 
@@ -527,13 +528,13 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
 
   // ---- Output side: preview + console, or input + output. ----
   const sectionHead = (label: string, extra?: ReactNode, onToggle?: () => void, open?: boolean) => (
-    <div className="flex h-7 shrink-0 items-center gap-1 px-3">
+    <div className="flex h-8 shrink-0 items-center gap-1 border-b px-3">
       {onToggle ? (
-        <button type="button" onClick={onToggle} aria-expanded={open} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-[11px] font-semibold tracking-wider uppercase">
+        <button type="button" onClick={onToggle} aria-expanded={open} className="lp-label hover:text-foreground -ml-1 flex items-center gap-1 rounded-sm px-1 transition-colors">
           <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />{label}
         </button>
       ) : (
-        <span className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">{label}</span>
+        <span className="lp-label">{label}</span>
       )}
       <span className="flex-1" />
       {extra}
@@ -541,7 +542,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
   );
 
   const consoleLines = (
-    <pre className="min-h-0 flex-1 overflow-auto px-3 pb-2 font-mono text-[12.5px] leading-[1.55] break-words whitespace-pre-wrap">
+    <pre className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[12.5px] leading-[1.55] break-words whitespace-pre-wrap">
       {logs.length
         ? logs.map((l, i) => <span key={i} className={l.level === 'error' ? 'text-destructive' : l.level === 'warn' ? 'text-warn' : l.level === 'info' ? 'text-muted-foreground' : ''}>{l.text}{'\n'}</span>)
         : <span className="text-muted-foreground">{isServer ? 'Requests, and what your app prints, show up here.' : 'console.log() output shows up here.'}</span>}
@@ -553,7 +554,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
       <ResizablePanel id="preview" minSize={80}>
         <div className="flex h-full min-h-0 flex-col">
           {sectionHead('Preview', isServer
-            ? <span className="text-muted-foreground truncate text-[11px]">runs your app for each page</span>
+            ? <span className="text-helper truncate text-xs">runs your app for each page</span>
             : <PanelAction label={`Reload (${mod}+Enter)`} onClick={doRun}><RotateCcw /></PanelAction>)}
           <div className="min-h-0 flex-1 bg-white">
             {isServer
@@ -565,7 +566,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
       <ResizableHandle />
       <ResizablePanel id="console" defaultSize={150} minSize={28} collapsible collapsedSize={28}>
         <div className="flex h-full min-h-0 flex-col">
-          {sectionHead('Console', logs.length > 0 && <button type="button" className="text-muted-foreground hover:text-foreground text-[11px]" onClick={() => setLogs([])}>Clear</button>)}
+          {sectionHead('Console', logs.length > 0 && <button type="button" className="text-link hover:bg-layer-hover rounded-sm px-1.5 text-xs transition-colors" onClick={() => setLogs([])}>Clear</button>)}
           {consoleLines}
         </div>
       </ResizablePanel>
@@ -577,12 +578,12 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
         defaultSize={stdinOpen ? 140 : 28} onResize={s => setStdinOpen(s.inPixels > 30)}
       >
         <div className="flex h-full min-h-0 flex-col">
-          {sectionHead('Input', !stdinOpen && stdin ? <span className="text-muted-foreground text-[11px]">has text</span> : <span className="text-muted-foreground text-[11px]">stdin</span>, () => toggle(inputPanel), stdinOpen)}
+          {sectionHead('Input', !stdinOpen && stdin ? <span className="text-helper text-xs">has text</span> : <span className="text-helper text-xs">stdin</span>, () => toggle(inputPanel), stdinOpen)}
           {stdinOpen && (
             <Textarea
               value={stdin} onChange={e => setStdin(e.target.value)} spellCheck={false}
               placeholder="Text your program reads from standard input"
-              className="min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-3 py-1 font-mono text-[12.5px] shadow-none focus-visible:ring-0 dark:bg-transparent"
+              className="min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-3 py-2 font-mono text-[12.5px] shadow-none focus-visible:ring-0 dark:bg-transparent"
             />
           )}
         </div>
@@ -590,7 +591,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
       <ResizableHandle />
       <ResizablePanel id="output" minSize={80}>
         <div className="flex h-full min-h-0 flex-col" aria-live="polite">
-          {sectionHead('Output', run.data && !run.isPending && <span className="text-muted-foreground text-[11px]">{run.data.durationMs} ms</span>)}
+          {sectionHead('Output', run.data && !run.isPending && <span className="text-helper text-xs tabular-nums">{run.data.durationMs} ms</span>)}
           <Output pending={run.isPending} error={run.error?.message} result={run.data} />
         </div>
       </ResizablePanel>
@@ -607,22 +608,22 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
   return (
     <div className="bg-background flex h-svh flex-col">
       {!focus && (
-        <header className="bg-chrome-2 flex h-9 shrink-0 items-center gap-1 border-b pr-1.5 pl-2">
-          <a href="/" className="mr-1 flex items-center gap-1.5 rounded px-1 py-0.5" aria-label="Runverse home">
+        <header className="bg-background flex h-11 shrink-0 items-center gap-1 border-b pr-2 pl-3">
+          <a href="/" className="hover:bg-layer-hover mr-1 flex h-8 items-center gap-2 rounded-md px-1.5 transition-colors" aria-label="Runverse home">
             <Logo className="size-5" />
-            <span className="hidden text-[13px] font-semibold tracking-tight sm:inline">runverse</span>
+            <span className="hidden text-(length:--fs-md) font-semibold sm:inline">runverse</span>
           </a>
           <LanguagePicker current={lang} languages={languages} onPick={id => navigate({ to: '/editor/$lang', params: { lang: id } })} />
-          {expiresAt && <span className="text-muted-foreground hidden truncate text-[11px] lg:inline">Shared link, works until {formatDate(expiresAt)}</span>}
+          {expiresAt && <span className="text-helper hidden truncate text-xs lg:inline">Shared link, works until {formatDate(expiresAt)}</span>}
 
           {/* The command centre, like VS Code: one click to find a file or a command. */}
           <button
             type="button" onClick={() => setPalette(true)}
-            className="bg-background/60 hover:bg-background text-muted-foreground mx-auto hidden h-6 w-full max-w-80 items-center gap-2 rounded-md border px-2 text-[12px] md:flex"
+            className="bg-layer hover:border-border-strong text-muted-foreground mx-auto hidden h-8 w-full max-w-[26rem] items-center gap-2 rounded-lg border pr-1.5 pl-3 text-(length:--fs-sm) transition-colors md:flex"
           >
             <Search className="size-3.5" />
             <span className="truncate">Search files and commands</span>
-            <Kbd className="ml-auto h-4 text-[10px]">{mod} P</Kbd>
+            <Kbd className="ml-auto h-5 text-[10px]">{mod} P</Kbd>
           </button>
           <span className="flex-1 md:hidden" />
 
@@ -634,7 +635,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-xs" className="md:hidden" aria-label="More"><Ellipsis /></Button>
+              <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label="More"><Ellipsis /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuItem onSelect={() => setImportOpen(true)}><Download />Import…</DropdownMenuItem>
@@ -650,7 +651,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
               <DropdownMenuItem onSelect={() => setSettingsOpen(true)}><SettingsIcon />Settings</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="xs" className="ml-1 gap-1 px-2.5 text-[12px] font-semibold" onClick={doRun} disabled={run.isPending} title={`${runLabel} (${mod}+Enter)`}>
+          <Button size="sm" className="ml-1.5 h-8 gap-1.5 px-3.5 font-semibold" onClick={doRun} disabled={run.isPending} title={`${runLabel} (${mod}+Enter)`}>
             {run.isPending ? <Loader2 className="animate-spin" /> : usesPreview ? <RotateCcw /> : <Play className="fill-current" />}
             {runLabel}
           </Button>
@@ -659,7 +660,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
 
       <div className="flex min-h-0 flex-1">
         {!focus && !mobile && (
-          <nav className="bg-chrome-2 flex w-11 shrink-0 flex-col items-center gap-0.5 border-r py-1" aria-label="Views">
+          <nav className="bg-background flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2" aria-label="Views">
             <ActivityButton label={`Explorer (${mod}+B)`} active={filesOpen} onClick={toggleFiles}><Files /></ActivityButton>
             <ActivityButton label={`Go to file (${mod}+P)`} onClick={() => setPalette(true)}><Search /></ActivityButton>
             <ActivityButton label={`${sideLabel} (${mod}+\\)`} active={sideOpen} onClick={toggleSide}>{usesPreview ? <Eye /> : <PanelRight />}</ActivityButton>
@@ -693,7 +694,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
         </ResizablePanelGroup>
       </div>
 
-      <footer className="bg-chrome-2 text-muted-foreground flex h-6 shrink-0 items-center gap-0.5 border-t px-1 text-[11px]">
+      <footer className="bg-layer text-muted-foreground flex h-7 shrink-0 items-center gap-1 border-t px-2 text-xs">
         {(mobile || focus) && (
           <>
             <StatusButton label="Files" onClick={toggleFiles} active={mobile ? mobileFiles : filesOpen}><Files /></StatusButton>
@@ -704,6 +705,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
         {focus && (
           <StatusButton label={runLabel} onClick={doRun} disabled={run.isPending}><Play /></StatusButton>
         )}
+        <RunStatus pending={run.isPending} error={!!run.error} result={run.data} preview={usesPreview} />
         <span className="flex-1" />
         <span className="px-1.5 tabular-nums" aria-label="Cursor position">Ln {cursor.line}, Col {cursor.col}</span>
         <span className="hidden px-1.5 sm:inline">{files.length} file{files.length === 1 ? '' : 's'}</span>
@@ -738,7 +740,7 @@ function TitleAction({ label, onClick, children }: { label: string; onClick: () 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground size-7 [&_svg]:size-3.5" aria-label={label} onClick={onClick}>{children}</Button>
+        <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground [&_svg]:size-4" aria-label={label} onClick={onClick}>{children}</Button>
       </TooltipTrigger>
       <TooltipContent side="bottom" className="text-xs">{label}</TooltipContent>
     </Tooltip>
@@ -751,7 +753,7 @@ function ShareMenu({ pending, onShare }: { pending: boolean; onShare: (id: Expir
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground size-7 [&_svg]:size-3.5" aria-label="Share" disabled={pending}>
+            <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-foreground [&_svg]:size-4" aria-label="Share" disabled={pending}>
               {pending ? <Loader2 className="animate-spin" /> : <Share2 />}
             </Button>
           </DropdownMenuTrigger>
@@ -759,7 +761,7 @@ function ShareMenu({ pending, onShare }: { pending: boolean; onShare: (id: Expir
         <TooltipContent side="bottom" className="text-xs">Share a link</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuLabel className="text-muted-foreground text-[11px] font-normal">Link stays available for</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-helper text-xs font-normal">Link stays available for</DropdownMenuLabel>
         {EXPIRIES.map(x => <DropdownMenuItem key={x.id} className="text-[13px]" onSelect={() => onShare(x.id)}>{x.label}</DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -773,9 +775,9 @@ function ActivityButton({ label, active, onClick, children }: { label: string; a
         <button
           type="button" aria-label={label} aria-pressed={active} onClick={onClick}
           className={cn(
-            'relative inline-flex size-10 items-center justify-center rounded-md outline-none [&_svg]:size-[18px]',
-            'text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 focus-visible:ring-2',
-            active && 'text-foreground before:bg-primary before:absolute before:inset-y-2 before:-left-0.5 before:w-0.5 before:rounded-full',
+            'relative inline-flex size-9 items-center justify-center rounded-md transition-colors [&_svg]:size-[18px]',
+            'text-muted-foreground hover:bg-layer-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-(--focus)',
+            active && 'bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand before:bg-brand before:absolute before:inset-y-2 before:-left-1.5 before:w-0.5 before:rounded-full',
           )}
         >{children}</button>
       </TooltipTrigger>
@@ -788,9 +790,24 @@ function StatusButton({ label, onClick, active, disabled, children }: { label: s
   return (
     <button
       type="button" onClick={onClick} disabled={disabled} aria-pressed={active} aria-label={label} title={label}
-      className={cn('hover:bg-accent hover:text-foreground inline-flex h-5 items-center gap-1 rounded px-1.5 disabled:opacity-50 [&_svg]:size-3', active && 'text-foreground')}
+      className={cn('hover:bg-layer-hover hover:text-foreground inline-flex h-6 items-center gap-1.5 rounded-sm px-1.5 transition-colors disabled:opacity-50 [&_svg]:size-3.5', active && 'text-brand')}
     >{children}<span className="hidden sm:inline">{label}</span></button>
   );
+}
+
+/** The last run, in the status bar: a dot, then a word. */
+function RunStatus({ pending, error, result, preview }: { pending: boolean; error: boolean; result?: RunResult; preview: boolean }) {
+  if (preview) return null;
+  let tone = '', word = 'Ready';
+  if (pending) { tone = 'busy'; word = 'Running'; }
+  else if (error) { tone = 'bad'; word = 'Could not run'; }
+  else if (result) {
+    const stage = result.compile && result.compile.code !== 0 ? result.compile : result.run;
+    const ok = stage === result.run && !stage.signal && stage.code === 0;
+    tone = ok ? 'ok' : 'bad';
+    word = ok ? `Done in ${result.durationMs} ms` : stage === result.run ? 'Failed' : 'Compile error';
+  }
+  return <span className="inline-flex items-center gap-1.5 px-1.5" aria-live="polite"><span className={cn('lp-dot', tone)} />{word}</span>;
 }
 
 function Output({ pending, error, result }: { pending: boolean; error?: string; result?: RunResult }) {
@@ -817,8 +834,8 @@ function Output({ pending, error, result }: { pending: boolean; error?: string; 
         {stage.stderr && <span className="text-destructive">{stage.stderr}</span>}
         {!stage.stdout && !stage.stderr && <span className="text-muted-foreground">(no output)</span>}
       </pre>
-      <p className={cn('flex h-6 shrink-0 items-center gap-1.5 border-t px-3 text-[11px]', ok ? 'text-ok' : 'text-destructive')}>
-        <span className={cn('size-1.5 rounded-full', ok ? 'bg-ok' : 'bg-destructive')} />{status}
+      <p className="text-muted-foreground flex h-7 shrink-0 items-center gap-2 border-t px-3 text-xs">
+        <span className={cn('lp-dot', ok ? 'ok' : 'bad')} />{status}
       </p>
     </>
   );

@@ -21,9 +21,9 @@ function Modal({ title, description, onClose, children, footer, className }: {
 }) {
   return (
     <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
-      <DialogContent className={cn('max-h-[85svh] gap-4 overflow-y-auto p-5 sm:max-w-lg', className)}>
+      <DialogContent className={cn('max-h-[85svh] gap-5 overflow-y-auto px-6 py-5 sm:max-w-lg', className)}>
         <DialogHeader className="gap-1">
-          <DialogTitle className="text-sm">{title}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription className={description ? 'text-xs' : 'sr-only'}>{description ?? title}</DialogDescription>
         </DialogHeader>
         {children}
@@ -47,7 +47,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
 
 const Section = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="grid gap-2">
-    <h3 className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">{title}</h3>
+    <h3 className="lp-label">{title}</h3>
     {children}
   </section>
 );
@@ -74,11 +74,11 @@ export function SettingsDialog({ onClose, onError }: { onClose: () => void; onEr
     <Modal title="Settings" onClose={onClose} footer={<Button size="sm" onClick={onClose}>Done</Button>}>
       <Section title="Appearance">
         <Row label="Theme">
-          <div className="bg-muted inline-flex rounded-md p-0.5" role="radiogroup" aria-label="Theme">
+          <div className="bg-background inline-flex rounded-md border p-0.5" role="radiogroup" aria-label="Theme">
             {([['light', Sun], ['dark', Moon]] as const).map(([t, Icon]) => (
               <button
                 key={t} type="button" role="radio" aria-checked={dark === (t === 'dark')} onClick={() => setTheme(t)}
-                className="aria-checked:bg-background aria-checked:text-foreground text-muted-foreground inline-flex h-6 items-center gap-1.5 rounded px-2.5 text-xs capitalize aria-checked:shadow-sm"
+                className="aria-checked:bg-brand-soft aria-checked:text-brand text-muted-foreground hover:text-foreground inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-xs capitalize transition-colors aria-checked:font-semibold"
               ><Icon className="size-3.5" />{t}</button>
             ))}
           </div>
@@ -100,11 +100,11 @@ export function SettingsDialog({ onClose, onError }: { onClose: () => void; onEr
 
       <Section title="Active share links">
         {links.length ? (
-          <ul className="divide-y rounded-md border">
+          <ul className="bg-background divide-y rounded-lg border">
             {links.map(l => (
               <li key={l.id} className="flex items-center gap-2 px-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <a className="block truncate font-mono text-xs hover:underline" href={linkUrl(l.id)} target="_blank" rel="noreferrer">{linkUrl(l.id)}</a>
+                  <a className="text-link hover:text-brand-hover block truncate font-mono text-xs" href={linkUrl(l.id)} target="_blank" rel="noreferrer">{linkUrl(l.id)}</a>
                   <span className="text-muted-foreground text-[11px]">{l.language}, available until {formatDate(l.expiresAt)}</span>
                 </div>
                 <CopyButton text={linkUrl(l.id)} />
@@ -182,7 +182,7 @@ export function ImportDialog({ onChoose, onClose }: { onChoose: (kind: ImportKin
         {options.map(o => (
           <button
             key={o.kind} type="button" onClick={() => onChoose(o.kind)}
-            className="hover:bg-accent focus-visible:ring-ring/50 flex items-start gap-3 rounded-md border p-3 text-left outline-none focus-visible:ring-2"
+            className="bg-background hover:bg-layer-hover hover:border-border-strong flex items-start gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-(--focus)"
           >
             <o.icon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
             <span className="grid gap-0.5">
@@ -203,7 +203,7 @@ export function ImportReportDialog({ report, onClose }: { report: { added: numbe
       description={`Added ${report.added} file${report.added === 1 ? '' : 's'}${report.replaced ? `, replaced ${report.replaced}` : ''}. ${report.skipped.length} skipped:`}
       onClose={onClose} footer={<Button size="sm" onClick={onClose}>Done</Button>}
     >
-      <ul className="divide-y rounded-md border text-xs">
+      <ul className="bg-background divide-y rounded-lg border text-xs">
         {report.skipped.slice(0, 12).map(s => (
           <li key={s.name} className="flex justify-between gap-3 px-3 py-1.5">
             <code className="truncate font-mono">{s.name}</code>

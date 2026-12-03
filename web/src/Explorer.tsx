@@ -48,7 +48,7 @@ function Action({ label, onClick, children }: { label: string; onClick: () => vo
         <button
           type="button" aria-label={label}
           onClick={e => { e.stopPropagation(); onClick(); }}
-          className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring/50 inline-flex size-5 items-center justify-center rounded outline-none focus-visible:ring-2 [&_svg]:size-3.5"
+          className="text-muted-foreground hover:text-foreground hover:bg-layer-hover inline-flex size-6 items-center justify-center rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-(--focus) [&_svg]:size-3.5"
         >{children}</button>
       </TooltipTrigger>
       <TooltipContent side="bottom" className="text-xs">{label}</TooltipContent>
@@ -66,14 +66,14 @@ function Row({ depth, active, onClick, label, icon, actions, expanded, title }: 
       onClick={onClick}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       className={cn(
-        'group/row relative flex h-[22px] cursor-pointer items-center gap-1 pr-1 outline-none select-none',
-        'hover:bg-accent/60 focus-visible:ring-ring/60 focus-visible:ring-1 focus-visible:ring-inset',
-        active && 'bg-accent text-accent-foreground hover:bg-accent',
+        'group/row relative mx-1.5 flex h-7 cursor-pointer items-center gap-1.5 rounded-md pr-1 outline-none select-none transition-colors',
+        'hover:bg-layer-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)',
+        active && 'bg-brand-soft text-brand hover:bg-brand-soft font-semibold',
       )}
-      style={{ paddingLeft: 8 + depth * INDENT }}
+      style={{ paddingLeft: 6 + depth * INDENT }}
     >
       {Array.from({ length: depth }, (_, i) => (
-        <span key={i} aria-hidden="true" className="bg-border absolute inset-y-0 w-px" style={{ left: 14 + i * INDENT }} />
+        <span key={i} aria-hidden="true" className="bg-border absolute inset-y-0 w-px" style={{ left: 12 + i * INDENT }} />
       ))}
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -159,8 +159,8 @@ export function Explorer(p: Props) {
 
   return (
     <nav className="bg-chrome flex h-full min-h-0 flex-col" aria-label="Files">
-      <div className="text-muted-foreground flex h-9 shrink-0 items-center px-3 text-[11px] font-semibold tracking-wider uppercase">Explorer</div>
-      <div className="group/head flex h-[22px] shrink-0 items-center gap-1 pr-1 pl-2 text-[11px] font-bold tracking-wide uppercase">
+      <div className="flex h-9 shrink-0 items-center px-3"><span className="lp-label">Explorer</span></div>
+      <div className="group/head flex h-8 shrink-0 items-center gap-0.5 pr-2 pl-3 text-(length:--fs-sm) font-semibold">
         <span className="min-w-0 flex-1 truncate">{p.title}</span>
         <Action label="New file" onClick={() => p.onNewFile('')}><FilePlus2 /></Action>
         <Action label="New folder" onClick={() => p.onNewFolder('')}><FolderPlus /></Action>
@@ -168,7 +168,7 @@ export function Explorer(p: Props) {
       </div>
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          <div role="tree" aria-label="Workspace files" className="min-h-0 flex-1 overflow-y-auto pb-6 text-[13px]">
+          <div role="tree" aria-label="Workspace files" className="min-h-0 flex-1 overflow-y-auto pt-0.5 pb-6 text-(length:--fs-sm)">
             {renderFolder('', 0)}
           </div>
         </ContextMenuTrigger>
