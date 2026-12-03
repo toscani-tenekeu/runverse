@@ -1,0 +1,9 @@
+#!/bin/bash
+# The shell a browser terminal opens. Database connection settings (written by Runverse) and the
+# project's Python venv are loaded by /etc/rv-bashrc. Runverse hangs the shell up (SIGHUP, like
+# closing a terminal window) when its tab is closed, using the PID recorded here.
+if [ -n "$RV_SESSION" ]; then
+  mkdir -p /tmp/.rv-sessions && echo $$ > "/tmp/.rv-sessions/$RV_SESSION"
+fi
+cd /workspace 2>/dev/null || cd "$HOME"
+exec /bin/bash --rcfile /etc/rv-bashrc -i

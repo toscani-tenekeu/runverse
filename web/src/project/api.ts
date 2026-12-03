@@ -1,0 +1,59 @@
+import { load } from '../storage';
+import type { SharedLink } from '../links';
+import type { Expiry } from '../api';
+
+// Project workspaces: real files on the server, a shell, and dev server previews.
+export interface Template { id: string; name: string; group: string; description: string; dev: string; port?: number; open: string }
+export interface WorkspaceInfo {
+  id: string; template: Template; expiresAt: number; owner: boolean; running: boolean;
+  previewUrl: string; // with {port} to fill in
+  idleMinutes: number;
+}
+export interface Entry { name: string; type: 'dir' | 'file' | 'link'; heavy?: boolean }
+export interface FileData { size: number; binary: boolean; mtime: number; content: string | null }
+
+/** The owner's key for a workspace: the link token kept by the browser that created it. */
+export const workspaceToken = (id: string) => (load<SharedLink[]>('rv-links') ?? []).find(l => l.id === id)?.token;
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public busy = false) { super(message); }
+}
+
+async function req<T>(id: string | null, path: string, init: RequestInit = {}): Promise<T> {
+  const token = id ? workspaceToken(id) : undefined;
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
+  if (token) headers['x-workspace-token'] = token;
+  if (init.body && typeof init.body === 'string' && !headers['content-type']) headers['content-type'] = 'application/json';
+  const res = await fetch('/api/workspaces' + path, { ...init, headers });
+  if (res.status === 204) return undefined as T;
+  const body = await res.json().catch(() => ({ message: `The server returned ${res.status}.` }));
+  if (res.status === 401) dispatchEvent(new Event('rv-unauthorized'));
+  if (!res.ok) throw new ApiError(res.status, body.message ?? `The server returned ${res.status}.`, !!body.busy);
+  return body as T;
+}
+
+const q = (path: string) => `?path=${encodeURIComponent(path)}`;
+
+export const getTemplates = () => req<{ enabled: boolean; templates: Template[]; idleMinutes: number }>(null, '/templates');
+export const createWorkspace = (template: string, expiresIn: Expiry) =>
+  req<{ id: string; expiresAt: number; deleteToken: string }>(null, '', { method: 'POST', body: JSON.stringify({ template, expiresIn }) });
+export const forkWorkspace = (id: string, expiresIn: Expiry = '7d') =>
+  req<{ id: string; expiresAt: number; deleteToken: string }>(id, `/${id}/fork`, { method: 'POST', body: JSON.stringify({ expiresIn }) });
+export const getWorkspaceInfo = (id: string) => req<WorkspaceInfo>(id, `/${id}`);
+export const workspaceAction = (id: string, action: 'start' | 'stop' | 'restart' | 'heartbeat') =>
+  req<{ running: boolean }>(id, `/${id}/${action}`, { method: 'POST' });
+export const deleteWorkspace = (id: string) => req<void>(id, `/${id}`, { method: 'DELETE' });
+export const listDir = (id: string, path: string) => req<{ entries: Entry[]; truncated: boolean }>(id, `/${id}/tree${q(path)}`);
+export const readFile = (id: string, path: string) => req<FileData>(id, `/${id}/file${q(path)}`);
+export const writeFile = (id: string, path: string, content: string | Blob) =>
+  req<{ mtime: number }>(id, `/${id}/file${q(path)}`, { method: 'PUT', body: content, headers: { 'content-type': 'application/octet-stream' } });
+export const fsOp = (id: string, op: 'mkdir' | 'move' | 'delete', path: string, to?: string) =>
+  req<{ ok: true }>(id, `/${id}/fs`, { method: 'POST', body: JSON.stringify({ op, path, ...(to !== undefined ? { to } : {}) }) });
+export const zipUrl = (id: string, path = '') => `/api/workspaces/${id}/zip${q(path)}`;
+export const rawUrl = (id: string, path: string) => `/api/workspaces/${id}/file${q(path)}&raw=1`;
+export const terminalUrl = (id: string, cols: number, rows: number) => {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${location.host}/api/workspaces/${id}/terminal?token=${encodeURIComponent(workspaceToken(id) ?? '')}&cols=${cols}&rows=${rows}`;
+};
+export const previewFor = (info: WorkspaceInfo, port: number) => info.previewUrl.replace('{port}', String(port));
+export const getPorts = (id: string) => req<{ running: boolean; ports: number[] }>(id, `/${id}/ports`);

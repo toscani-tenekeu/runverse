@@ -41,7 +41,7 @@ export function allFolders(files: FileTab[], folders: string[]) {
 const INDENT = 12; // px per level
 
 /** A small icon button for the explorer header and row actions. */
-function Action({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+export function Action({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -57,7 +57,7 @@ function Action({ label, onClick, children }: { label: string; onClick: () => vo
 }
 
 /** One row of the tree. Indent guides are drawn per level, like VS Code. */
-function Row({ depth, active, onClick, label, icon, actions, expanded, title }: {
+export function Row({ depth, active, onClick, label, icon, actions, expanded, title }: {
   depth: number; active?: boolean; onClick: () => void; label: string; icon: ReactNode; actions: ReactNode; expanded?: boolean; title: string;
 }) {
   return (

@@ -1,6 +1,5 @@
 // Life of the database sidecars: add, remove, start, stop, status, and the connection files.
 import { randomInt } from 'node:crypto';
-import { hostname } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,9 +14,9 @@ import { addRecord, allWorkspaces, record, records, removeRecord, type DbRecord 
 import { DbError, fail } from './errors.js';
 import { files } from './files.js';
 import { closeClients, ping } from './clients.js';
+import { serviceIp, workspaceNetwork } from '../workspace/runtime.js';
 
 export const WS_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/;
-const SELF = process.env.RV_API_CONTAINER ?? hostname();
 const log = (msg: string) => console.log(`[db] ${msg}`);
 
 const ALPHABET = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -42,14 +41,12 @@ const failures = new Map<string, string>();
 const joined = new Set<string>();
 
 /** Creates the workspace network if the workspace has not yet, and puts the API on it. */
+// The network is the workspace's own (bridge rvw<id>, which the host firewall covers, and a fixed
+// subnet): the workspaces module creates it and puts the API on it at a fixed address.
 export async function ensureNetwork(ws: string) {
   const net = networkName(ws);
-  if (!(await docker.networkExists(net))) {
-    await docker.createNetwork(net, { 'runverse.workspace': ws });
-    log(`created network ${net}`);
-  }
   if (!joined.has(net)) {
-    await docker.connect(net, SELF);
+    await workspaceNetwork(ws);
     joined.add(net);
   }
 }
@@ -87,7 +84,8 @@ async function create(r: DbRecord) {
       ShmSize: 64 * MB,
       LogConfig: { Type: 'json-file', Config: { 'max-size': '1m', 'max-file': '2' } },
     },
-    NetworkingConfig: { EndpointsConfig: { [net]: { Aliases: [d.host] } } },
+    // A fixed address too: code in the workspace (gVisor) finds the sidecar through /etc/hosts, not Docker's DNS.
+    NetworkingConfig: { EndpointsConfig: { [net]: { Aliases: [d.host], IPAMConfig: { IPv4Address: serviceIp(r.ws, d.host) } } } },
   });
 }
 
@@ -220,10 +218,9 @@ export async function stopEngine(ws: string, engine: ServerEngine) {
   });
 }
 
+// The workspaces module connects and disconnects the API (it also uses the network for previews).
 async function leaveNetwork(ws: string) {
-  const net = networkName(ws);
-  joined.delete(net);
-  await docker.disconnect(net, SELF).catch(() => {});
+  joined.delete(networkName(ws));
 }
 
 export type Status = 'running' | 'starting' | 'downloading' | 'stopping' | 'removing' | 'stopped' | 'error';

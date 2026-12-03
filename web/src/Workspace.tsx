@@ -29,9 +29,6 @@ import { LanguagePicker } from './workbench/LanguagePicker';
 import { PanelAction } from './workbench/PanelAction';
 import { mod } from './workbench/keys';
 import { useMobile } from './workbench/useMobile';
-import { DatabasePanel } from './db/DatabasePanel';
-import { devWorkspaceId } from './db/api';
-import { mergeEnv } from './db/env';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub,
@@ -111,7 +108,6 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
   const [palette, setPalette] = useState(false);
   // The Databases view covers the editor area while open; the editor stays mounted underneath.
   const [dbOpen, setDbOpen] = useState(false);
-  const [dbWorkspace] = useState(devWorkspaceId);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const prefs = useEditorPrefs();
   const [shared, setShared] = useState<{ id: string; expiresAt: number } | null>(null);
@@ -360,22 +356,6 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
     if (!next.delete(folder)) next.add(folder);
     return next;
   });
-
-  // The Databases panel's "Insert into .env": update the .env file (created if missing) and show it.
-  const insertEnv = (snippet: string) => {
-    const existing = files.find(f => f.name === '.env');
-    const tab = existing ?? { key: String(nextKey++), name: '.env', content: '' };
-    if (existing) setFiles(fs => fs.map(f => (f.key === existing.key ? { ...f, content: mergeEnv(f.content, snippet) } : f)));
-    else setFiles(fs => [...fs, { ...tab, content: mergeEnv('', snippet) }]);
-    setOpenKeys(k => (k.includes(tab.key) ? k : [...k, tab.key]));
-    setActive(tab.key);
-    setDbOpen(false);
-  };
-  // Laravel shortcuts from the Databases panel: open the terminal with the command ready.
-  const runInTerminal = (command: string) => {
-    termPanel.current?.expand();
-    requestAnimationFrame(() => dispatchEvent(new CustomEvent('rv-terminal-run', { detail: command })));
-  };
 
   const updateContent = (content: string) =>
     setFiles(fs => fs.map(f => (f.key === current.key ? { ...f, content } : f)));
@@ -719,10 +699,15 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
         </ResizablePanelGroup>
         {dbOpen && (
           <div className="absolute inset-0 z-10">
-            <DatabasePanel
-              workspaceId={dbWorkspace} framework={lang.id} onClose={() => setDbOpen(false)}
-              onInsertEnv={insertEnv} onRunInTerminal={command => { setDbOpen(false); runInTerminal(command); }}
-            />
+            {/* Databases run next to a project's workspace; a snippet has none. */}
+            <div className="bg-chrome grid h-full content-center justify-items-center gap-3 p-6 text-center">
+              <p className="text-(length:--fs-md) font-semibold">Databases come with projects</p>
+              <p className="text-muted-foreground max-w-md text-sm">Create a project (Laravel, Django, Express…) from the start page: it gets its own MariaDB, PostgreSQL, MongoDB, Redis or SQLite, a terminal and a live preview.</p>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => navigate({ to: '/editor' })}>Create a project</Button>
+                <Button size="sm" variant="outline" onClick={() => setDbOpen(false)}>Close</Button>
+              </div>
+            </div>
           </div>
         )}
         </div>
@@ -770,7 +755,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
   );
 }
 
-function TitleAction({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+export function TitleAction({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -802,7 +787,7 @@ function ShareMenu({ pending, onShare }: { pending: boolean; onShare: (id: Expir
   );
 }
 
-function ActivityButton({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) {
+export function ActivityButton({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -820,7 +805,7 @@ function ActivityButton({ label, active, onClick, children }: { label: string; a
   );
 }
 
-function StatusButton({ label, onClick, active, disabled, children }: { label: string; onClick: () => void; active?: boolean; disabled?: boolean; children: ReactNode }) {
+export function StatusButton({ label, onClick, active, disabled, children }: { label: string; onClick: () => void; active?: boolean; disabled?: boolean; children: ReactNode }) {
   return (
     <button
       type="button" onClick={onClick} disabled={disabled} aria-pressed={active} aria-label={label} title={label}

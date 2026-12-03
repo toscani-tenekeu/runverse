@@ -14,7 +14,7 @@ export interface Language {
 }
 
 export interface CodeFile { name: string; content: string }
-export interface Code { language: string; files: CodeFile[]; folders?: string[]; stdin: string }
+export interface Code { language: string; files: CodeFile[]; folders?: string[]; stdin: string; kind?: 'snippet' | 'workspace' }
 export interface HttpRequest { method: string; path: string; headers: Record<string, string>; body: string }
 export interface HttpResponse { status: number; headers: [string, string][]; body: string }
 export type Expiry = '1h' | '1d' | '7d' | '15d' | '20d' | '30d';

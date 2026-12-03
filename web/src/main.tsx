@@ -10,6 +10,8 @@ import { LangIcon } from './workbench/FileIcon';
 import { Workspace, Logo, draftKey, starter } from './Workspace';
 import { takePendingWorkspace } from './import';
 import { load } from './storage';
+import { NewProject } from './project/NewProject';
+import { ProjectWorkspace } from './project/ProjectWorkspace';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -36,6 +38,7 @@ function SnippetPage() {
   const snippet = useQuery({ queryKey: ['snippet', id], queryFn: () => getSnippet(id), staleTime: Infinity });
   if (langs.isPending || snippet.isPending) return <Message title="Loading…" />;
   if (snippet.error) return <Message title="This link doesn't work." text={snippet.error.message} languages={langs.data} />;
+  if (snippet.data.kind === 'workspace') return <ProjectWorkspace key={id} id={id} />;
   if (langs.error) return <Message title="Runverse can't reach its server." text={langs.error.message} />;
   const l = langs.data.find(x => x.id === snippet.data.language);
   if (!l) return <Message title="This snippet uses a language this server doesn't have." languages={langs.data} />;
@@ -100,6 +103,7 @@ function StartPage() {
       <div className="mx-auto grid max-w-4xl gap-8 px-6 py-12">
         <Brand />
         <h1 className="text-2xl font-semibold tracking-tight">What do you want to build?</h1>
+        <NewProject />
         {groups.map(group => {
           const items = data.filter(l => l.group === group.id);
           return (

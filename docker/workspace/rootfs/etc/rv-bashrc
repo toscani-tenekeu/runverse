@@ -1,0 +1,5 @@
+[ -f /etc/bash.bashrc ] && . /etc/bash.bashrc
+[ -f /etc/profile.d/runverse.sh ] && . /etc/profile.d/runverse.sh
+[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"
+PS1='\[\e[1;32m\]\w\[\e[0m\] \$ '
+alias ls='ls --color=auto' ll='ls -alF --color=auto' la='ls -A --color=auto' grep='grep --color=auto'
