@@ -82,10 +82,13 @@ export function FolderIcon({ open, name = '', className }: { open: boolean; name
 // Real language and framework logos (Devicon, MIT). No logo for a language: a neutral code glyph.
 const LANG_LOGOS = new Set(['c', 'cpp', 'csharp', 'java', 'python', 'javascript', 'typescript', 'go', 'rust', 'php', 'kotlin', 'swift',
   'ruby', 'dart', 'lua', 'bash', 'r', 'haskell', 'scala', 'elixir', 'perl', 'clojure', 'zig', 'sqlite', 'html', 'css', 'react', 'vue',
-  'svelte', 'alpine', 'tailwind', 'laravel', 'django', 'flask', 'fastapi', 'express']);
+  'svelte', 'alpine', 'tailwind', 'laravel', 'django', 'flask', 'fastapi', 'express', 'next']);
+// Project templates whose logo lives elsewhere: Node.js (file icons), the empty project (a folder).
+const OTHER_LOGOS: Record<string, string> = { node: 'file/nodejs', blank: 'folder/base' };
 
 export function LangIcon({ id, className }: { id: string; className?: string }) {
   const key = id === 'web' ? 'html' : id;
+  if (OTHER_LOGOS[key]) return <img src={`${BASE}${OTHER_LOGOS[key]}.svg`} alt="" aria-hidden="true" draggable={false} className={cn('size-4 shrink-0', className)} />;
   if (!LANG_LOGOS.has(key)) return <img src={`${BASE}file/document.svg`} alt="" aria-hidden="true" draggable={false} className={cn('size-4 shrink-0', className)} />;
   return <img src={`${BASE}lang/${key}.svg`} alt="" aria-hidden="true" draggable={false} className={cn('size-4 shrink-0', className)} />;
 }

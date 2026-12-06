@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import type { Expiry } from '../api';
 import { rememberLink } from '../links';
 import { createWorkspace, getTemplates } from './api';
+import { LangIcon } from '../workbench/FileIcon';
 
 const KEEP: { id: Expiry; label: string }[] = [
   { id: '1d', label: '1 day' }, { id: '7d', label: '7 days' }, { id: '15d', label: '15 days' }, { id: '30d', label: '30 days' },
@@ -47,8 +48,9 @@ export function NewProject() {
           <li key={t.id}>
             <button
               type="button" disabled={!!creating} onClick={() => create(t.id, t.name)}
-              className="bg-background hover:border-primary/60 hover:bg-accent/40 grid w-full gap-0.5 rounded-md border px-3 py-2.5 text-left transition-colors disabled:opacity-60"
+              className="bg-background hover:border-primary/60 hover:bg-accent/40 grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 rounded-md border px-3 py-2.5 text-left transition-colors disabled:opacity-60"
             >
+              <LangIcon id={t.id} className="row-span-2 size-6" />
               <strong className="flex items-center gap-1.5 text-[13px] font-medium">{t.name}{creating === t.id && <Loader2 className="size-3.5 animate-spin" />}</strong>
               <span className="text-muted-foreground truncate text-xs" title={t.description}>{creating === t.id ? 'Creating…' : t.description}</span>
             </button>

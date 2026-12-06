@@ -109,6 +109,7 @@ function StartPage() {
       <div className="mx-auto grid max-w-4xl gap-8 px-6 py-12">
         <Brand />
         <h1 className="text-2xl font-semibold tracking-tight">What do you want to build?</h1>
+        <MyProjects />
         {groups.map(group => {
           const items = data.filter(l => l.group === group.id);
           return (
@@ -144,7 +145,6 @@ function StartPage() {
         })}
         <div id="projects" className="grid scroll-mt-6 gap-8">
           <NewProject />
-          <MyProjects />
         </div>
       </div>
     </div>
