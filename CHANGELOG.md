@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.3.2 (2026-12-06)
+
+### Changed
+- Retake README and website screenshots for the new editor ([#63](https://github.com/toscani-tenekeu/runverse/pull/63))
+
 ## 1.3.1 (2026-12-06)
 
 ### Changed
