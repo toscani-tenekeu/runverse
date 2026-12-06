@@ -34,7 +34,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const getLanguages = () => request<Language[]>('/languages');
+// Frontend frameworks run on libraries bundled into this app: their version is known here, not on the server.
+export const getLanguages = () => request<Language[]>('/languages')
+  .then(list => list.map(l => (l.kind === 'browser' && !l.version && __FRAMEWORK_VERSIONS__[l.id] ? { ...l, version: __FRAMEWORK_VERSIONS__[l.id] } : l)));
 export const runCode = (code: Code & { request?: HttpRequest }) => request<RunResult>('/run', { method: 'POST', body: JSON.stringify(code) });
 export const shareCode = ({ code, expiresIn }: { code: Code; expiresIn: Expiry }) =>
   request<{ id: string; expiresAt: number; deleteToken: string }>('/snippets', { method: 'POST', body: JSON.stringify({ ...code, expiresIn }) });
