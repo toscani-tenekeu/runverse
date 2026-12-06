@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.3.3 (2026-12-06)
+
+### Changed
+- Stop the project terminal edges shaking, show frontend framework versions ([#65](https://github.com/toscani-tenekeu/runverse/pull/65))
+
 ## 1.3.2 (2026-12-06)
 
 ### Changed
