@@ -2,6 +2,13 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.3.0 (2026-12-06)
+
+### Changed
+- Landing and editor UX: Run online chooser, view-based activity bar, layout toggles, project switcher ([#59](https://github.com/toscani-tenekeu/runverse/pull/59))
+- README: say that abuse records keep the IP ([#57](https://github.com/toscani-tenekeu/runverse/pull/57))
+- README: shorter install, online trial limits and data, no internal hosting notes ([#56](https://github.com/toscani-tenekeu/runverse/pull/56))
+
 ## 1.2.0 (2026-12-03)
 
 ### Changed
