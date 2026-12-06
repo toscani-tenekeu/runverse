@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.3.1 (2026-12-06)
+
+### Changed
+- Start page: My projects at the top, logos on New project cards ([#61](https://github.com/toscani-tenekeu/runverse/pull/61))
+
 ## 1.3.0 (2026-12-06)
 
 ### Changed
