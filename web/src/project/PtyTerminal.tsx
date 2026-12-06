@@ -179,7 +179,7 @@ export const PtyTerminal = forwardRef<PtyTerminalHandle, Props>(function PtyTerm
         <PanelAction label="Hide terminal (Ctrl+`)" keepFocus onClick={onClose}><ChevronDown /></PanelAction>
       </div>
       {enabled && devBar && sessions.find(s => s.key === active)?.view === 'dev' && devBar}
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1 overflow-hidden">
         {!enabled && (
           <p className="text-muted-foreground p-4 text-sm">The terminal works once the workspace is running.</p>
         )}
@@ -329,5 +329,12 @@ function Shell({ workspaceId, shown, sid, view, onSession, onReady, onGone, onTi
 
   useEffect(() => { if (shown) setTimeout(() => { try { fitRef.current?.fit(); } catch { /* */ } }, 0); }, [shown]);
 
-  return <div ref={host} className={cn('absolute inset-0 py-1 pl-2', !shown && 'invisible')} />;
+  // Padding sits on the outer box: the fit addon measures the parent of the terminal including its
+  // padding, so padding on that parent gave one row too many, the panel overflowed, and on systems
+  // with classic scrollbars the scrollbar came and went in a loop (the panel edges shook).
+  return (
+    <div className={cn('absolute inset-0 overflow-hidden py-1 pl-2', !shown && 'invisible')}>
+      <div ref={host} className="h-full w-full" />
+    </div>
+  );
 }
