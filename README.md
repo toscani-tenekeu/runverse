@@ -31,7 +31,7 @@ Open [/editor](https://runverse.kmerhosting.com/editor) and pick what to build. 
 - **Snippets**: a program in one of 24 languages, with its input and output. Runs in a few hundred milliseconds in a [Piston](https://github.com/engineer-man/piston) sandbox.
 - **Projects**: a real app (Laravel, React, Next.js, Django and more) in its own container, with a shell, a dev server and databases.
 
-<img src="docs/images/start-page.webp" alt="The start page: project templates on top, languages below" width="900">
+<img src="docs/images/start-page.webp" alt="The start page: my projects on top, then languages and frameworks, then new project templates" width="900">
 
 ## Snippets
 
