@@ -17,7 +17,7 @@ import { modeForFile } from '../modes';
 import { useEditorPrefs } from '../prefs';
 import { SettingsDialog, formatDate } from '../Settings';
 import { useTheme } from '../theme';
-import { ActivityButton, LayoutToggles, Logo, StatusButton, TitleAction } from '../Workspace';
+import { ActivityButton, GitHubLink, LayoutToggles, Logo, StatusButton, TitleAction } from '../Workspace';
 import { LanguagePicker } from '../workbench/LanguagePicker';
 import { languagesQuery } from '../api';
 import { mod } from '../workbench/keys';
@@ -536,6 +536,7 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
           {!owner ? 'Read-only' : saving ? <><Loader2 className="size-3 animate-spin" />Saving…</> : dirty.length ? `${dirty.length} unsaved` : 'All changes saved'}
         </span>
         <span className="flex-1" />
+        <GitHubLink />
         {current && <span className="px-1.5 tabular-nums">Ln {cursor.line}, Col {cursor.col}</span>}
         <span className="px-1.5">{template.name}</span>
       </footer>

@@ -39,6 +39,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { siGithub } from 'simple-icons';
 
 let nextKey = 0;
 const toTabs = (code: Code): FileTab[] => code.files.map(f => ({ key: String(nextKey++), ...f }));
@@ -732,6 +733,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
         )}
         <RunStatus pending={run.isPending} error={!!run.error} result={run.data} preview={usesPreview} />
         <span className="flex-1" />
+        <GitHubLink />
         <span className="px-1.5 tabular-nums" aria-label="Cursor position">Ln {cursor.line}, Col {cursor.col}</span>
         <span className="hidden px-1.5 sm:inline">{files.length} file{files.length === 1 ? '' : 's'}</span>
         <span className="px-1.5">{lang.name}{lang.version ? ` ${lang.version}` : ''}</span>
@@ -833,6 +835,19 @@ export function ActivityButton({ label, active, onClick, children }: { label: st
       </TooltipTrigger>
       <TooltipContent side="right" className="text-xs">{label}</TooltipContent>
     </Tooltip>
+  );
+}
+
+// The source code link in the status bar, just before the cursor position.
+export function GitHubLink() {
+  return (
+    <a
+      href="https://github.com/toscani-tenekeu/runverse" target="_blank" rel="noopener noreferrer"
+      aria-label="Source code on GitHub" title="Source code on GitHub"
+      className="hover:bg-layer-hover hover:text-foreground inline-flex h-6 items-center rounded-sm px-1.5 transition-colors"
+    >
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-3.5"><path d={siGithub.path} /></svg>
+    </a>
   );
 }
 
