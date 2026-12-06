@@ -94,6 +94,10 @@ const KIND_LABEL = { browser: 'Runs in your browser', server: 'Runs on the serve
 // /editor: choose what to start, languages and frameworks side by side.
 function StartPage() {
   const { data, isPending, error } = useQuery(languagesQuery);
+  useEffect(() => {
+    if (isPending || location.hash !== '#projects') return;
+    requestAnimationFrame(() => document.getElementById('projects')?.scrollIntoView({ block: 'start' }));
+  }, [isPending]);
   if (isPending) return <Message title="Loading…" />;
   if (error) return <Message title="Runverse can't reach its server." text={error.message} />;
   const groups = [
@@ -105,8 +109,6 @@ function StartPage() {
       <div className="mx-auto grid max-w-4xl gap-8 px-6 py-12">
         <Brand />
         <h1 className="text-2xl font-semibold tracking-tight">What do you want to build?</h1>
-        <MyProjects />
-        <NewProject />
         {groups.map(group => {
           const items = data.filter(l => l.group === group.id);
           return (
@@ -140,6 +142,10 @@ function StartPage() {
             </section>
           );
         })}
+        <div id="projects" className="grid scroll-mt-6 gap-8">
+          <NewProject />
+          <MyProjects />
+        </div>
       </div>
     </div>
   );

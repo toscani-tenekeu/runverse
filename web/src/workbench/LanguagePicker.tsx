@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { Check, ChevronsUpDown } from 'lucide-react';
+import { Check, ChevronsUpDown, FolderPlus } from 'lucide-react';
 import type { Language } from '@/api';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { LangIcon } from './FileIcon';
 import { cn } from '@/lib/utils';
 
 // A searchable list of languages and frameworks; picking one opens its editor.
-export function LanguagePicker({ current, languages, onPick }: { current: Language; languages: Language[]; onPick: (id: string) => void }) {
+// In a project, `current` is the project's template and "New project" leads to the start page's project list.
+export function LanguagePicker({ current, languages, onPick, onNewProject }: {
+  current: Pick<Language, 'id' | 'name'> & Partial<Pick<Language, 'version'>>; languages: Language[]; onPick: (id: string) => void; onNewProject?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -40,6 +43,16 @@ export function LanguagePicker({ current, languages, onPick }: { current: Langua
                 ))}
               </CommandGroup>
             ))}
+            {onNewProject && (
+              <>
+                <CommandSeparator />
+                <CommandGroup>
+                  <CommandItem value="new project" onSelect={() => { setOpen(false); onNewProject(); }}>
+                    <FolderPlus className="size-3.5" /><span>New project…</span>
+                  </CommandItem>
+                </CommandGroup>
+              </>
+            )}
           </CommandList>
         </Command>
       </PopoverContent>

@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import {
-  ChevronRight, Database, Download, Ellipsis, Eye, FolderGit2, FolderInput, Files, Focus, Loader2, Moon, PanelBottom, PanelRight, Play, RotateCcw, Search,
-  Settings as SettingsIcon, Share2, Sun, Upload,
+  ChevronRight, Code2, LayoutGrid, Database, Download, Ellipsis, Files, Focus, FolderGit2, FolderInput, Loader2, Moon, PanelBottom, PanelBottomDashed, PanelLeft, PanelLeftDashed, PanelRight, PanelRightDashed, Play, RotateCcw, Search, Settings as SettingsIcon, Share2, Sun, Upload,
 } from 'lucide-react';
 import { useDefaultLayout, usePanelRef, useGroupRef } from 'react-resizable-panels';
 import { toast } from 'sonner';
@@ -637,6 +636,12 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
             <TitleAction label="Import" onClick={() => setImportOpen(true)}><Download /></TitleAction>
             <TitleAction label="Export workspace as .zip" onClick={exportZip}><Upload /></TitleAction>
             <ShareMenu pending={share.isPending} onShare={id => share.mutate({ code, expiresIn: id })} />
+            <span className="bg-border mx-1.5 h-5 w-px" />
+            <LayoutToggles items={[
+              { icon: 'left', label: `Explorer (${mod}+B)`, open: filesOpen, onToggle: () => { setDbOpen(false); toggleFiles(); } },
+              { icon: 'bottom', label: 'Terminal (Ctrl+`)', open: termOpen, onToggle: () => { setDbOpen(false); toggleTerminal(); } },
+              { icon: 'right', label: `${sideLabel} (${mod}+\\)`, open: sideOpen, onToggle: () => { setDbOpen(false); toggleSide(); } },
+            ]} />
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -666,11 +671,10 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
       <div className="flex min-h-0 flex-1">
         {!focus && !mobile && (
           <nav className="bg-background flex w-12 shrink-0 flex-col items-stretch border-r" aria-label="Views">
-            <ActivityButton label={`Explorer (${mod}+B)`} active={filesOpen} onClick={toggleFiles}><Files /></ActivityButton>
-            <ActivityButton label={`Go to file (${mod}+P)`} onClick={() => setPalette(true)}><Search /></ActivityButton>
-            <ActivityButton label={`${sideLabel} (${mod}+\\)`} active={sideOpen} onClick={toggleSide}>{usesPreview ? <Eye /> : <PanelRight />}</ActivityButton>
-            <ActivityButton label="Terminal (Ctrl+`)" active={termOpen} onClick={toggleTerminal}><PanelBottom /></ActivityButton>
-            <ActivityButton label="Databases" active={dbOpen} onClick={() => setDbOpen(o => !o)}><Database /></ActivityButton>
+            <ActivityButton label={dbOpen ? 'Code' : `Code: show or hide the explorer (${mod}+B)`} active={!dbOpen} onClick={() => (dbOpen ? setDbOpen(false) : toggleFiles())}><Code2 /></ActivityButton>
+            <ActivityButton label={`Go to file (${mod}+P)`} onClick={() => { setDbOpen(false); setPalette(true); }}><Search /></ActivityButton>
+            <ActivityButton label="Databases" active={dbOpen} onClick={() => setDbOpen(true)}><Database /></ActivityButton>
+            <ActivityButton label="Start page: languages and projects" onClick={() => navigate({ to: '/editor' })}><LayoutGrid /></ActivityButton>
             <span className="flex-1" />
             <ActivityButton label={dark ? 'Light theme' : 'Dark theme'} onClick={() => setTheme(dark ? 'light' : 'dark')}>{dark ? <Sun /> : <Moon />}</ActivityButton>
             <ActivityButton label={`Settings (${mod}+,)`} onClick={() => setSettingsOpen(true)}><SettingsIcon /></ActivityButton>
@@ -768,6 +772,31 @@ export function TitleAction({ label, onClick, children }: { label: string; onCli
   );
 }
 
+/** Show or hide the explorer, the terminal and the side panel, like the layout buttons of VS Code's title bar. */
+export function LayoutToggles({ items }: { items: { label: string; open: boolean; onToggle: () => void; icon: 'left' | 'bottom' | 'right' }[] }) {
+  const icons = {
+    left: [PanelLeft, PanelLeftDashed], bottom: [PanelBottom, PanelBottomDashed], right: [PanelRight, PanelRightDashed],
+  } as const;
+  return (
+    <div className="flex items-center" role="group" aria-label="Layout">
+      {items.map(it => {
+        const Icon = icons[it.icon][it.open ? 0 : 1];
+        return (
+          <Tooltip key={it.icon}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost" size="icon-sm" aria-label={it.label} aria-pressed={it.open} onClick={it.onToggle}
+                className={cn('size-8 rounded-md hover:bg-layer-hover [&_svg]:size-4', it.open ? 'text-foreground' : 'text-muted-foreground')}
+              ><Icon /></Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" className="text-xs">{it.label}</TooltipContent>
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}
+
 function ShareMenu({ pending, onShare }: { pending: boolean; onShare: (id: Expiry) => void }) {
   return (
     <DropdownMenu>
@@ -794,11 +823,11 @@ export function ActivityButton({ label, active, onClick, children }: { label: st
     <Tooltip>
       <TooltipTrigger asChild>
         <button
-          type="button" aria-label={label} aria-pressed={active} onClick={onClick}
+          type="button" aria-label={label} aria-current={active ? 'page' : undefined} onClick={onClick}
           className={cn(
             'relative flex h-10 w-full items-center justify-center rounded-none transition-colors [&_svg]:size-5',
-            'text-foreground hover:bg-layer-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)',
-            active && 'bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] text-brand hover:bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] before:bg-brand before:absolute before:inset-y-0 before:left-0 before:w-[3px]',
+            'text-muted-foreground hover:text-foreground hover:bg-layer-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)',
+            active && 'text-foreground before:bg-foreground before:absolute before:inset-y-2.5 before:left-0 before:w-[2px] before:rounded-r-full',
           )}
         >{children}</button>
       </TooltipTrigger>

@@ -165,11 +165,11 @@ h2{font-size:clamp(2rem,4.2vw,3.5rem);line-height:1.02;letter-spacing:-.03em}
   mask-image:radial-gradient(ellipse 70% 60% at 50% 50%,#000 30%,transparent 80%);
 }
 .hero-inner{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center}
-.hero h1{font-size:clamp(3.6rem,8.6vw,7.4rem);line-height:.94;letter-spacing:-.05em;margin-bottom:30px}
+.hero h1{font-size:clamp(2.5rem,6.4vw,5.6rem);line-height:1;letter-spacing:-.05em;margin-bottom:30px}
 .hero h1 .line{display:block;overflow:hidden;padding-bottom:.08em}
 .hero h1 .line>span{display:block;transform:translateY(110%);animation:rise 1s var(--ease) forwards}
 .hero h1 .line:nth-child(2)>span{animation-delay:.09s}
-.hero h1 .line:nth-child(3)>span{animation-delay:.18s;color:var(--muted)}
+.hero h1 .line:nth-child(2)>span{color:var(--muted)}
 .lede{font-size:clamp(1.08rem,1.6vw,1.22rem);color:var(--muted);max-width:31em;margin:0 0 34px;opacity:0;animation:fade .9s .4s forwards}
 .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;opacity:0;animation:fade .9s .5s forwards}
 @keyframes rise{to{transform:none}}
@@ -337,6 +337,8 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
 .copy-line.done{background:var(--accent);color:#15233A;box-shadow:none}
 .copy-line.done .i-copy{display:none}
 .copy-line.done .i-check{display:block}
+.choose-list{display:grid;gap:12px;padding:20px 26px 26px}
+.choose-list .cta-card{width:100%;text-align:left;padding:20px 22px}
 .modal-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:16px 26px 26px}
 .modal-foot p{margin:0;color:var(--muted);font-size:.92rem}
 
@@ -386,14 +388,14 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
       <a href="#self-host">Self-host</a>
     </nav>
     <div class="nav-actions">
-      <a class="icon-btn" href="https://github.com/toscani-tenekeu/runverse" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
-      </a>
       <button class="icon-btn theme-toggle" type="button" aria-label="Switch theme">
         <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
         <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
       </button>
-      <button class="btn btn-small" type="button" data-open="langs">Open the editor</button>
+      <a class="icon-btn" href="https://github.com/toscani-tenekeu/runverse" target="_blank" rel="noopener noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+      </a>
+      <button class="btn btn-small" type="button" data-open="choose">Run online</button>
       <button class="icon-btn menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="bar1" d="M4 7h16"/><path class="bar2" d="M4 12h16"/><path class="bar3" d="M4 17h16"/></svg>
       </button>
@@ -405,7 +407,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
     <a href="#databases">Databases</a>
     <a href="#self-host">Self-host</a>
     <a href="https://github.com/toscani-tenekeu/runverse" target="_blank" rel="noopener noreferrer">GitHub</a>
-    <button class="btn" type="button" data-open="langs">Open the editor</button>
+    <button class="btn" type="button" data-open="choose">Run online</button>
   </nav>
 </header>
 
@@ -417,14 +419,13 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
     </div>
     <div class="wrap hero-inner">
       <h1>
-        <span class="line"><span>Write.</span></span>
-        <span class="line"><span>Run.</span></span>
-        <span class="line"><span>That’s it.</span></span>
+        <span class="line"><span>Code and run instantly.</span></span>
+        <span class="line"><span>Zero config, zero setup.</span></span>
       </h1>
       <p class="lede">Runverse is a free, open-source code editor in your browser. Run a quick program in one of 24 languages, or start a real Laravel, React or Django project with a terminal, a database and a live preview. No ads, no sign-up, and you can host it on your own server.</p>
       <div class="actions">
-        <button class="btn" type="button" data-open="langs">Run some code</button>
-        <a class="btn btn-ghost" href="/editor">Start a project</a>
+        <button class="btn" type="button" data-open="choose">Run online</button>
+        <a class="btn btn-ghost" href="#self-host">Install on my server</a>
       </div>
     </div>
   </section>
@@ -533,7 +534,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
     <div class="wrap">
       <h2 class="cta-title">Start coding, or explore the code.</h2>
       <div class="cta-pair">
-        <button class="cta-card cta-card--primary" type="button" data-open="langs">
+        <button class="cta-card cta-card--primary" type="button" data-open="choose">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>
           <span class="cta-card__text">
             <span class="cta-card__label">Open the editor</span>
@@ -602,12 +603,41 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
   </div>
 </footer>
 
+<!-- MODAL: run online (code or project) -->
+<dialog class="modal modal-sm" id="modal-choose" aria-labelledby="choose-title">
+  <div class="modal-head">
+    <div>
+      <h2 id="choose-title">What do you want to run?</h2>
+      <p>Both run in your browser, free, with nothing to install.</p>
+    </div>
+    <button class="icon-btn" type="button" data-close aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="choose-list">
+    <button class="cta-card cta-card--primary" type="button" data-open="langs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>
+      <span class="cta-card__text">
+        <span class="cta-card__label">Run some code</span>
+        <span class="cta-card__hint">A program in one of 24 languages, or a quick React, Vue or Laravel starter</span>
+      </span>
+    </button>
+    <a class="cta-card" href="/editor#projects">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m10 11-2 2 2 2M14 11l2 2-2 2"/></svg>
+      <span class="cta-card__text">
+        <span class="cta-card__label">Start a project</span>
+        <span class="cta-card__hint">A real Laravel, React or Django app with a terminal, a database and a live preview</span>
+      </span>
+    </a>
+  </div>
+</dialog>
+
 <!-- MODAL: languages -->
 <dialog class="modal" id="modal-langs" aria-labelledby="langs-title">
   <div class="modal-head">
     <div>
       <h2 id="langs-title">Pick a language or a framework</h2>
-      <p>The editor opens with a starter program, ready to run. For a full project with a terminal, go to the <a href="/editor">start page</a>.</p>
+      <p>The editor opens with a starter program, ready to run. For a full project with a terminal, pick one on the <a href="/editor#projects">start page</a>.</p>
     </div>
     <button class="icon-btn" type="button" data-close aria-label="Close">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -717,7 +747,7 @@ window.RV_ICONS = {"html": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3
     { id: 'python', name: 'Python', ext: 'Python', tip: 'A plain Python program, with pip and a terminal.' },
     { id: 'node', name: 'Node.js', ext: 'JavaScript', icon: 'nodejs/nodejs-original.svg', tip: 'A plain Node.js program, with npm and a terminal.' },
     { id: 'go', name: 'Go', ext: 'Go', tip: 'A Go module. Runs go run .' },
-  ].map(p => ({ ...p, href: '/editor' }));
+  ].map(p => ({ ...p, href: '/editor#projects' }));
   const byId = Object.fromEntries([...LANGS, ...FRAMEWORKS].map(l => [l.id, l]));
   const COMMANDS = [
     { label: 'Clone the repo', cmd: 'git clone https://github.com/toscani-tenekeu/runverse.git' },
@@ -968,11 +998,13 @@ window.RV_ICONS = {"html": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3
   $$('.nevers li').forEach(li => strike.observe(li));
 
   /* ================= Modals ================= */
-  const modals = { langs: $('#modal-langs'), copy: $('#modal-copy') };
+  const modals = { choose: $('#modal-choose'), langs: $('#modal-langs'), copy: $('#modal-copy') };
 
   function openModal(name) {
     const dlg = modals[name];
     if (!dlg || dlg.open) return;
+    // "Run some code" in the chooser swaps it for the language picker.
+    if (modals.choose.open && name !== 'choose') { modals.choose.classList.remove('closing'); modals.choose.close(); }
     if (name === 'langs') renderLangGrid();
     if (name === 'copy') renderCommands();
     dlg.classList.remove('closing');
