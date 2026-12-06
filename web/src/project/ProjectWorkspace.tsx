@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import {
-  Copy, Database, KeyRound, Download, ExternalLink, Eye, Files, Loader2, Moon, PanelBottom, Play, Power, RefreshCw, RotateCcw, Settings as SettingsIcon,
+  Code2, Copy, Database, KeyRound, Download, ExternalLink, LayoutGrid, Loader2, Moon, PanelBottom, Play, Power, RefreshCw, RotateCcw, Settings as SettingsIcon,
   Square, Sun, Trash2,
 } from 'lucide-react';
 import { load } from '../storage';
@@ -17,7 +17,9 @@ import { modeForFile } from '../modes';
 import { useEditorPrefs } from '../prefs';
 import { SettingsDialog, formatDate } from '../Settings';
 import { useTheme } from '../theme';
-import { ActivityButton, Logo, StatusButton, TitleAction } from '../Workspace';
+import { ActivityButton, LayoutToggles, Logo, StatusButton, TitleAction } from '../Workspace';
+import { LanguagePicker } from '../workbench/LanguagePicker';
+import { languagesQuery } from '../api';
 import { mod } from '../workbench/keys';
 import { PanelAction } from '../workbench/PanelAction';
 import { Button } from '@/components/ui/button';
@@ -72,6 +74,7 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
   const [tick, setTick] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dbOpen, setDbOpen] = useState(false);
+  const { data: languages = [] } = useQuery(languagesQuery);
   const [cursor, setCursor] = useState({ line: 1, col: 1 });
   const terminal = useRef<PtyTerminalHandle>(null);
   const [expiresAt, setExpiresAt] = useState(info.expiresAt);
@@ -441,7 +444,10 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
           <Logo className="size-5" />
           <span className="hidden text-(length:--fs-md) font-semibold sm:inline">runverse</span>
         </a>
-        <span className="text-(length:--fs-sm) font-semibold">{template.name}</span>
+        <LanguagePicker
+          current={{ id: template.id, name: template.name }} languages={languages}
+          onPick={l => navigate({ to: '/editor/$lang', params: { lang: l } })} onNewProject={() => navigate({ to: '/editor', hash: 'projects' })}
+        />
         <span className="text-muted-foreground inline-flex items-center gap-1.5 px-2 text-xs" aria-live="polite"><span className={cn('lp-dot', statusDot)} />{statusWord}</span>
         {owner ? (
           <button
@@ -450,6 +456,14 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
           >Link works until {formatDate(expiresAt)}</button>
         ) : <span className="text-helper hidden truncate text-xs lg:inline">Link works until {formatDate(expiresAt)}</span>}
         <span className="flex-1" />
+        <div className="mr-1 hidden md:flex">
+          <LayoutToggles items={[
+            { icon: 'left', label: `Explorer (${mod}+B)`, open: filesOpen, onToggle: () => { setDbOpen(false); toggle(filesPanel); } },
+            { icon: 'bottom', label: 'Terminal (Ctrl+`)', open: termOpen, onToggle: () => { setDbOpen(false); toggle(termPanel); } },
+            { icon: 'right', label: `Preview (${mod}+\\)`, open: sideOpen, onToggle: () => { setDbOpen(false); toggle(sidePanel); } },
+          ]} />
+          <span className="bg-border mx-1.5 h-5 w-px self-center" />
+        </div>
         {owner ? (
           <div className="flex items-center">
             {status === 'running'
@@ -486,11 +500,10 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
       )}
 
       <div className="flex min-h-0 flex-1">
-        <nav className="bg-background flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2" aria-label="Views">
-          <ActivityButton label={`Explorer (${mod}+B)`} active={filesOpen} onClick={() => toggle(filesPanel)}><Files /></ActivityButton>
-          <ActivityButton label={`Preview (${mod}+\\)`} active={sideOpen} onClick={() => toggle(sidePanel)}><Eye /></ActivityButton>
-          <ActivityButton label="Terminal (Ctrl+`)" active={termOpen} onClick={() => toggle(termPanel)}><PanelBottom /></ActivityButton>
-          {owner && <ActivityButton label="Databases" active={dbOpen} onClick={() => setDbOpen(o => !o)}><Database /></ActivityButton>}
+        <nav className="bg-background flex w-12 shrink-0 flex-col items-stretch border-r" aria-label="Views">
+          <ActivityButton label={dbOpen ? 'Code' : `Code: show or hide the explorer (${mod}+B)`} active={!dbOpen} onClick={() => (dbOpen ? setDbOpen(false) : toggle(filesPanel))}><Code2 /></ActivityButton>
+          {owner && <ActivityButton label="Databases" active={dbOpen} onClick={() => setDbOpen(true)}><Database /></ActivityButton>}
+          <ActivityButton label="Start page: languages and projects" onClick={() => navigate({ to: '/editor' })}><LayoutGrid /></ActivityButton>
           <span className="flex-1" />
           <ActivityButton label={dark ? 'Light theme' : 'Dark theme'} onClick={() => setTheme(dark ? 'light' : 'dark')}>{dark ? <Sun /> : <Moon />}</ActivityButton>
           <ActivityButton label={`Settings (${mod}+,)`} onClick={() => setSettingsOpen(true)}><SettingsIcon /></ActivityButton>
