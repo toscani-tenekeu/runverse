@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.4.1 (2026-12-08)
+
+### Fixed
+- Raise Plus, Pro and top-up prices ([#76](https://github.com/toscani-tenekeu/runverse/pull/76))
+
 ## 1.4.0 (2026-12-08)
 
 ### Added
