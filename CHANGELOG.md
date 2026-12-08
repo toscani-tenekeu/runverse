@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.6.2 (2026-12-08)
+
+### Fixed
+- Stop Cloudflare rewrites from breaking the account pages (#102) ([#103](https://github.com/toscani-tenekeu/runverse/pull/103))
+
 ## 1.6.1 (2026-12-08)
 
 ### Fixed
