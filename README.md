@@ -6,7 +6,7 @@
 
 **Code and run instantly. Zero config, zero setup.**
 
-A free, open-source code playground for languages and frameworks, that you can host yourself.<br>
+An open-source code playground for languages and frameworks, that you can host yourself, free of charge.<br>
 Run a quick program in one of 24 languages, or start a real Laravel, React or Django project with a terminal, a database and a live preview.
 
 [![Live demo](https://img.shields.io/badge/demo-runverse.kmerhosting.com-F2B630?style=flat-square)](https://runverse.kmerhosting.com)
@@ -86,7 +86,7 @@ Shortcuts: `Ctrl+Enter` run, `Ctrl+P` go to a file or run a command, `Ctrl+B` fi
 
 ## Online trial
 
-[runverse.kmerhosting.com](https://runverse.kmerhosting.com/editor) is a free public instance you can use without an account. It shares one server between everyone, so it has limits:
+[runverse.kmerhosting.com](https://runverse.kmerhosting.com/editor) is a public instance you can try without an account. It shares one server between everyone, so it has limits:
 
 - A project gets 1 CPU, 1.5 GB of memory and 3 GB of disk. Databases get 256 MB of memory and 512 MB of disk each.
 - A project sleeps after 30 minutes without activity (sooner when the server is busy) and wakes up when you open it again. Your files stay.
