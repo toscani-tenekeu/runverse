@@ -2,6 +2,15 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.4.3 (2026-12-08)
+
+### Added
+- Projects get 1 vCPU and 2 GB of memory by default ([#89](https://github.com/toscani-tenekeu/runverse/pull/89))
+
+### Fixed
+- Previews pass the visitor's real address to dev servers ([#91](https://github.com/toscani-tenekeu/runverse/pull/91))
+- Withhold every KmerHosting cookie from previews; editor and API only framable by Runverse ([#87](https://github.com/toscani-tenekeu/runverse/pull/87))
+
 ## 1.4.2 (2026-12-08)
 
 ### Fixed
