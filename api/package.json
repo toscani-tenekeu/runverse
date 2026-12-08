@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "test": "tsc && node --disable-warning=ExperimentalWarning --test test/*.test.mjs"
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
