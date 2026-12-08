@@ -578,9 +578,10 @@ test('the account pages keep the landing page\'s look; browsers get pages, progr
   for (const t of own) assert.ok(tokens(landing).includes(t), `${t} is not the landing page's`);
   assert.ok(own.length > 10);
   // The one script is the one the policy allows.
-  const script = res.body.match(/<script>([\s\S]*?)<\/script>/g);
+  const script = res.body.match(/<script[^>]*>[\s\S]*?<\/script>/g);
+  assert.match(res.headers['cache-control'], /no-transform/);
   assert.equal(script.length, 1);
-  const hash = createHash('sha256').update(script[0].slice(8, -9)).digest('base64');
+  const hash = createHash('sha256').update(script[0].replace(/^<script[^>]*>|<\/script>$/g, '')).digest('base64');
   assert.ok(res.headers['content-security-policy'].includes(`script-src 'sha256-${hash}';`));
 
   const post = accept => app.inject({ method: 'POST', url: '/api/account/renew', payload: '', headers: { origin: 'https://evil.example', accept, 'content-type': 'application/x-www-form-urlencoded' } });

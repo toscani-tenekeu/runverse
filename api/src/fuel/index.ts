@@ -221,7 +221,7 @@ async function routes(app: FastifyInstance, config: FuelConfig, db: DatabaseSync
 
   const html = (reply: FastifyReply, view: View, status = 200) => reply.code(status)
     .header('content-type', 'text/html; charset=utf-8')
-    .header('cache-control', 'no-store')
+    .header('cache-control', 'no-store, no-transform') // a CDN must not rewrite the page: the policy would block what it adds
     .header('referrer-policy', 'same-origin')
     .header('x-frame-options', 'DENY')
     .header('content-security-policy', csp(new URL(config.authorizeUrl).origin))
