@@ -260,4 +260,4 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](https://github.com/
 
 ## License
 
-Runverse is free software under the [MIT License](https://github.com/toscani-tenekeu/runverse/blob/main/LICENSE).
+Runverse is open-source software under the [MIT License](https://github.com/toscani-tenekeu/runverse/blob/main/LICENSE).
