@@ -227,6 +227,15 @@ function Shell({ workspaceId, shown, sid, view, onSession, onReady, onGone, onTi
     term.loadAddon(new WebLinksAddon());
     term.open(host.current!);
     try { fit.fit(); } catch { /* hidden */ }
+    // xterm measures the cell width once: measure again when the web font has arrived.
+    const family = term.options.fontFamily!;
+    let disposed = false;
+    document.fonts.load(`13px ${family}`).then(() => {
+      if (disposed) return;
+      term.options.fontFamily = 'monospace';
+      term.options.fontFamily = family;
+      try { fit.fit(); } catch { /* hidden */ }
+    }).catch(() => {});
 
     let ws: WebSocket | null = null;
     let ping: ReturnType<typeof setInterval> | undefined;
@@ -316,6 +325,7 @@ function Shell({ workspaceId, shown, sid, view, onSession, onReady, onGone, onTi
 
     return () => {
       ended = true;
+      disposed = true;
       ro.disconnect();
       themeObs.disconnect();
       el.removeEventListener('mouseup', onMouseUp);

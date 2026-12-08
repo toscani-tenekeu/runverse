@@ -24,6 +24,8 @@
     "@codemirror/legacy-modes": "^6.5.5",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
+    "@fontsource-variable/familjen-grotesk": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
     "@tailwindcss/browser": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
