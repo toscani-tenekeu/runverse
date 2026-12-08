@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.5.0 (2026-12-08)
+
+### Added
+- Compute Fuel top-ups through KmerHosting, off by default ([#77](https://github.com/toscani-tenekeu/runverse/pull/77))
+
 ## 1.4.5 (2026-12-08)
 
 ### Fixed
