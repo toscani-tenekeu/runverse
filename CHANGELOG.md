@@ -2,6 +2,14 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.4.0 (2026-12-08)
+
+### Added
+- Add pricing with planned cloud plans and Compute Fuel ([#71](https://github.com/toscani-tenekeu/runverse/pull/71))
+
+### Docs
+- State the licence in the README ([#73](https://github.com/toscani-tenekeu/runverse/pull/73))
+
 ## 1.3.5 (2026-12-08)
 
 ### Docs
