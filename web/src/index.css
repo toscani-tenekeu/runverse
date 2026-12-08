@@ -1,13 +1,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* The landing page's fonts (OFL), bundled: no font CDN at runtime. */
+@import "@fontsource-variable/familjen-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
 
 /* Light/dark follows data-theme on <html> (set before first paint in index.html, shared with the landing page). */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
-
-/* IBM Plex (OFL, see assets/fonts/OFL.txt), bundled like litePanel: no font CDN at runtime. */
-@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("./assets/fonts/IBMPlexSans-Regular-Latin1.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Sans"; font-weight: 500 700; font-display: swap; src: url("./assets/fonts/IBMPlexSans-SemiBold-Latin1.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Mono"; font-weight: 400 700; font-display: swap; src: url("./assets/fonts/IBMPlexMono-Regular-Latin1.woff2") format("woff2"); }
 
 /* ==== litePanel design tokens ==================================================
    Ported from litePanel (docs/DESIGN.md, web/src/style.css). Flat surfaces told apart by a fill and
@@ -83,8 +81,8 @@
   --fast: 110ms;
   --slow: 240ms;
 
-  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "Familjen Grotesk Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* Code editor colours, read by CodeMirror (litePanel's code palette). */
   --ed-bg: var(--bg);
@@ -237,6 +235,16 @@
     font-family: var(--sans);
     font-size: var(--fs-sm);
     line-height: 1.43;
+  }
+  /* Code shows the characters as typed: JetBrains Mono would join "=>", "!=" and the like. */
+  code,
+  kbd,
+  pre,
+  samp,
+  .font-mono,
+  .cm-scroller,
+  .xterm {
+    font-variant-ligatures: none;
   }
   * {
     scrollbar-width: thin;
