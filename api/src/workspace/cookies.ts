@@ -6,7 +6,8 @@ import { db } from '../db.js';
 //
 // The browser still sends the parent domain's own cookies (set on .<domain> by other sites there) to every
 // preview. On the way in, a cookie is passed on if this preview set that name itself, or if its name is not
-// one of those parent-domain cookies below.
+// one of those parent-domain cookies below. KmerHosting's own cookies are never passed on, not even when the
+// preview set that name: the browser would send the site's cookie of that name along with the preview's.
 
 /**
  * First-party cookies of the parent domain (kmerhosting.com): the site, the dashboard (Supabase auth),
@@ -14,16 +15,28 @@ import { db } from '../db.js';
  * Exact names, or a prefix when the entry ends with "*".
  */
 export const PARENT_DOMAIN_COOKIES = [
-  'kh_locale', 'kh_ref', 'kmerhosting_auth_hint', 'CookieConsent', 'forum_session', '_gid',
+  'kh_locale', 'kh_ref', 'kh_ref_sub', 'kmerhosting_auth_hint', 'CookieConsent', 'forum_session', '_gid',
   'sb-*', '__cf*', 'cf_*', '_ga*', 'dash*',
 ];
 
-const exact = new Set(PARENT_DOMAIN_COOKIES.filter(n => !n.endsWith('*')).map(n => n.toLowerCase()));
-const prefixes = PARENT_DOMAIN_COOKIES.filter(n => n.endsWith('*')).map(n => n.slice(0, -1).toLowerCase());
-export const isParentDomainCookie = (name: string) => {
-  const n = name.toLowerCase();
-  return exact.has(n) || prefixes.some(p => n.startsWith(p));
+/**
+ * KmerHosting's own cookies (kh_ref, kh_ref_sub, kh_locale, kmerhosting_auth_hint, and any new kh_* name):
+ * never passed to a preview, and a preview can't set them.
+ */
+export const KMERHOSTING_COOKIES = ['kh_*', 'kmerhosting_*'];
+
+const matcher = (list: string[]) => {
+  const exact = new Set(list.filter(n => !n.endsWith('*')).map(n => n.toLowerCase()));
+  const prefixes = list.filter(n => n.endsWith('*')).map(n => n.slice(0, -1).toLowerCase());
+  return (name: string) => {
+    const n = name.toLowerCase().replace(SPECIAL, '');
+    return exact.has(n) || prefixes.some(p => n.startsWith(p));
+  };
 };
+const SPECIAL = /^(__Host-|__Secure-)/i;
+export const isKmerHostingCookie = matcher(KMERHOSTING_COOKIES);
+const inParentList = matcher(PARENT_DOMAIN_COOKIES);
+export const isParentDomainCookie = (name: string) => isKmerHostingCookie(name) || inParentList(name);
 
 /** Cookie names one preview (workspace + port) set; the oldest are forgotten past this many. */
 export const MAX_NAMES = 200;
@@ -83,7 +96,6 @@ export function forgetOrphanNames() {
   return Number(db.prepare('DELETE FROM preview_cookies WHERE ws NOT IN (SELECT id FROM workspaces)').run().changes);
 }
 
-const SPECIAL = /^(__Host-|__Secure-)/i;
 // TEMPORARY (1.1.1 only, remove in the next release): until 1.1.0 previews renamed every cookie to
 // rvp_<name>. Browsers still hold those, so rvp_<name> (and __Host-rvp_<name>) is passed on as <name>,
 // unless the browser also sent <name> itself (a newer cookie, set since this release).
@@ -106,10 +118,11 @@ export function inboundCookies(header: string | string[] | undefined, known: Set
       legacy.push([special + name.slice(special.length + LEGACY_PREFIX.length), value]);
       continue;
     }
+    if (isKmerHostingCookie(name)) continue;
     if (known.has(name) || !isParentDomainCookie(name)) plain.push([name, value]);
   }
   const have = new Set(plain.map(([n]) => n));
-  for (const [n, v] of legacy) if (n && !have.has(n)) { plain.push([n, v]); have.add(n); }
+  for (const [n, v] of legacy) if (n && !have.has(n) && !isKmerHostingCookie(n)) { plain.push([n, v]); have.add(n); }
   return plain.length ? plain.map(([n, v]) => `${n}=${v}`).join('; ') : undefined;
 }
 
@@ -119,7 +132,7 @@ export function outboundCookie(line: string): { header: string; name: string } |
   const eq = pair.indexOf('=');
   if (eq < 1) return null;
   const name = pair.slice(0, eq).trim();
-  if (!name) return null;
+  if (!name || isKmerHostingCookie(name)) return null; // KmerHosting's names are never set by a preview
   const hasDomain = attrs.some(a => /^\s*domain\s*=/i.test(a));
   if (SPECIAL.test(name) && hasDomain) return null; // a __Host-/__Secure- cookie aimed at another domain: refuse it
   const kept = attrs.filter(a => !/^\s*domain\s*=/i.test(a)).map(a => a.trim()).filter(Boolean);
