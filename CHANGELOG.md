@@ -2,6 +2,16 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.4.2 (2026-12-08)
+
+### Fixed
+- Cloud Starter at 50 Compute Fuel per day ([#86](https://github.com/toscani-tenekeu/runverse/pull/86))
+- New cloud and top-up prices ([#83](https://github.com/toscani-tenekeu/runverse/pull/83))
+- Give the closing buttons the same hover as the others, drop lifts and scaling ([#81](https://github.com/toscani-tenekeu/runverse/pull/81))
+
+### Docs
+- Call Runverse open-source software ([#79](https://github.com/toscani-tenekeu/runverse/pull/79))
+
 ## 1.4.1 (2026-12-08)
 
 ### Fixed
