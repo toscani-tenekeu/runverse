@@ -5,8 +5,9 @@ import type { FuelConfig } from './config.js';
 // 1. Who is this? Available today: OAuth authorization code with PKCE (scope account:read), then
 //    GET /v1/account. The token is used for that one request and revoked.
 //
-// 2. Take a payment. NOT AVAILABLE YET: the public KmerHosting API has no endpoint for this. The calls below
-//    are the contract Runverse needs; until KmerHosting serves it, every top-up ends with "not available".
+// 2. Take a payment. Being added to KmerHosting (KmerHosting/api#13 and the dashboard approval page); until
+//    it is live, every top-up ends with "not available". The server key must be a KmerHosting merchant key
+//    (scope charges:write, granted by KmerHosting) used from its registered IPv4 address.
 //
 //    POST /v1/charge-requests      Authorization: Bearer <server key>, Idempotency-Key: <one per order>
 //      { customer_id, amount_micros, currency: "USD", reference, description, return_url }
