@@ -2,7 +2,8 @@
 // (KmerHosting/api src/charges.ts): UUID ids, approval page /pay/?request=<id>, 201 then 200 for the same
 // Idempotency-Key, errors as { error: { code, message, request_id } }, and the same checks on the body. Run: npm test
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { after, beforeEach, test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
@@ -566,4 +567,26 @@ test('the meter stops an empty account\'s running projects and says why', async 
   assert.match(hosted.stoppedFor('anon2345'), /anonymous demo/);
   assert.throws(() => hosted.startGate('anon2345'), FuelEmptyError);
   await app.close();
+});
+
+test('the account pages keep the landing page\'s look; browsers get pages, programs get JSON', async () => {
+  const { app } = await appWith();
+  const res = await app.inject('/api/account');
+  const landing = readFileSync(new URL('../../landing/index.html', import.meta.url), 'utf8');
+  const tokens = css => css.slice(css.indexOf(':root{'), css.indexOf('}', css.indexOf(':root{'))).match(/--[a-z-]+:[^;]+/g);
+  const own = tokens(res.body);
+  for (const t of own) assert.ok(tokens(landing).includes(t), `${t} is not the landing page's`);
+  assert.ok(own.length > 10);
+  // The one script is the one the policy allows.
+  const script = res.body.match(/<script>([\s\S]*?)<\/script>/g);
+  assert.equal(script.length, 1);
+  const hash = createHash('sha256').update(script[0].slice(8, -9)).digest('base64');
+  assert.ok(res.headers['content-security-policy'].includes(`script-src 'sha256-${hash}';`));
+
+  const post = accept => app.inject({ method: 'POST', url: '/api/account/renew', payload: '', headers: { origin: 'https://evil.example', accept, 'content-type': 'application/x-www-form-urlencoded' } });
+  const page = await post('text/html,*/*');
+  assert.equal(page.statusCode, 403);
+  assert.match(page.headers['content-type'], /text\/html/);
+  assert.match(page.body, /This request did not come from Runverse\./);
+  assert.equal((await post('*/*')).json().message, 'This request did not come from Runverse.');
 });

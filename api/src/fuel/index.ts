@@ -5,6 +5,7 @@ import { fuelConfig, type FuelConfig } from './config.js';
 import { kmerhosting, KmerHostingError, type KmerHosting } from './kmerhosting.js';
 import { MILLI, openLedger, type Ledger } from './ledger.js';
 import { hostNet, meter, type MeterSource } from './meter.js';
+import { csp } from './layout.js';
 import { page, type View } from './page.js';
 import {
   DEFAULT_SIZE, PLANS, effectiveSize, fuelMilli, isPaid, isPlan, nextUtcMidnight, rank, sizeById, sizesFor, utcDay,
@@ -209,10 +210,13 @@ async function routes(app: FastifyInstance, config: FuelConfig, db: DatabaseSync
   // The account page's forms send a few short fields.
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 2048 }, (_req, body, done) =>
     done(null, Object.fromEntries(new URLSearchParams(String(body)))));
-  app.setErrorHandler<{ statusCode?: number; message: string }>((error, _req, reply) => {
-    if (error.statusCode && error.statusCode < 500) return reply.code(error.statusCode).send(error);
+  /** A refusal or an error: a page for someone's browser, JSON for the editor and other programs. */
+  const refuse = (req: FastifyRequest, reply: FastifyReply, status: number, body: { message: string }) =>
+    req.headers.accept?.includes('text/html') ? html(reply, { message: body.message }, status) : reply.code(status).send(body);
+  app.setErrorHandler<{ statusCode?: number; message: string }>((error, req, reply) => {
+    if (error.statusCode && error.statusCode < 500) return refuse(req, reply, error.statusCode, error);
     app.log.error(error);
-    return reply.code(500).send({ message: 'Something went wrong with your Runverse account. Nothing was charged.' });
+    return refuse(req, reply, 500, { message: 'Something went wrong with your Runverse account. Nothing was charged.' });
   });
 
   const html = (reply: FastifyReply, view: View, status = 200) => reply.code(status)
@@ -220,8 +224,7 @@ async function routes(app: FastifyInstance, config: FuelConfig, db: DatabaseSync
     .header('cache-control', 'no-store')
     .header('referrer-policy', 'same-origin')
     .header('x-frame-options', 'DENY')
-    .header('content-security-policy',
-      `default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' ${new URL(config.authorizeUrl).origin}`)
+    .header('content-security-policy', csp(new URL(config.authorizeUrl).origin))
     .send(page(view));
 
   const projectsOf = (account: string) => {
@@ -259,7 +262,7 @@ async function routes(app: FastifyInstance, config: FuelConfig, db: DatabaseSync
 
   // Project previews share the parent domain, so SameSite is not enough: a form must come from this site.
   const sameOrigin = async (req: FastifyRequest, reply: FastifyReply) => {
-    if (req.headers.origin !== origin) return reply.code(403).send({ message: 'This request did not come from Runverse.' });
+    if (req.headers.origin !== origin) return refuse(req, reply, 403, { message: 'This request did not come from Runverse.' });
   };
   const limit = (max: number) => ({ rateLimit: { max, timeWindow: '1 minute' } });
   const back = (reply: FastifyReply, note?: string) => reply.redirect(`/api/account${note ? `?note=${note}` : ''}`, 303);
