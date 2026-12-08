@@ -15,7 +15,7 @@ export const WS = {
   runtime: env.WS_RUNTIME ?? 'runsc', // gVisor
   /** Several Runverse installs can share one Docker host: each names and labels its own containers. */
   instance: env.WS_INSTANCE ?? 'runverse',
-  memoryMb: num(env.WS_MEMORY_MB, 1536),
+  memoryMb: num(env.WS_MEMORY_MB, 2048),
   cpus: num(env.WS_CPUS, 1),
   diskMb: num(env.WS_DISK_MB, 3072),
   inodes: num(env.WS_INODES, 400_000),
