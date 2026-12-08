@@ -62,7 +62,7 @@ A typical first minute: create a Laravel project, type `php artisan migrate` in 
 - **The preview** shows your dev server on its own address (`rv-<id>-<port>.kmerhosting.com` on the public site), so Vite hot reload, cookies and redirects work as they do locally. A menu lists every port the project listens on, and the page can open in a new tab.
 - **Projects are kept** for 1, 7, 15 or 30 days. After 30 minutes without use a project stops; its files stay, and it starts again when you open it.
 - **Share a project** with its link. Others see the code read-only and can make their own copy to run. Download the project as a `.zip` at any time.
-- **Limits per project**: 1 CPU, 1.5 GB of memory and 3 GB of disk by default.
+- **Limits per project**: 1 CPU, 2 GB of memory and 3 GB of disk by default.
 
 <img src="docs/images/react-project-dark.webp" alt="A React project in the dark theme: src/App.jsx, Vite running in the terminal, and the app in the preview" width="900">
 
@@ -88,7 +88,7 @@ Shortcuts: `Ctrl+Enter` run, `Ctrl+P` go to a file or run a command, `Ctrl+B` fi
 
 [runverse.kmerhosting.com](https://runverse.kmerhosting.com/editor) is a public instance you can try without an account. It shares one server between everyone, so it has limits:
 
-- A project gets 1 CPU, 1.5 GB of memory and 3 GB of disk. Databases get 256 MB of memory and 512 MB of disk each.
+- A project gets 1 CPU, 2 GB of memory and 3 GB of disk. Databases get 256 MB of memory and 512 MB of disk each.
 - A project sleeps after 30 minutes without activity (sooner when the server is busy) and wakes up when you open it again. Your files stay.
 - Everything is deleted when its link expires: 7 days by default, 30 days at most. You can extend it from My projects.
 - When all slots are taken you wait in a short queue. Each visitor can create a limited number of projects per hour and run a few at once.
@@ -147,7 +147,7 @@ Projects are off until you turn them on. They need a Linux host where you are ro
    DOCKER_GID=985                               # printed by workspaces-host.sh
    ```
 
-`./scripts/workspaces.sh status` lists the running projects and the disk they use. Limits can be changed in `.env` too: `WS_MAX_RUNNING` (12 at once), `WS_MEMORY_MB` (1536), `WS_CPUS` (1), `WS_DISK_MB` (3072), `WS_IDLE_MINUTES` (30) and `WS_CREATES_PER_HOUR` (10 per visitor IP). The full list is at the top of [`scripts/workspaces.sh`](scripts/workspaces.sh).
+`./scripts/workspaces.sh status` lists the running projects and the disk they use. Limits can be changed in `.env` too: `WS_MAX_RUNNING` (12 at once), `WS_MEMORY_MB` (2048), `WS_CPUS` (1), `WS_DISK_MB` (3072), `WS_IDLE_MINUTES` (30) and `WS_CREATES_PER_HOUR` (10 per visitor IP). The full list is at the top of [`scripts/workspaces.sh`](scripts/workspaces.sh).
 
 Databases need no extra setup: the first time someone adds one, Runverse pulls its image (`mariadb:11.4`, `postgres:17-alpine`, `mongo:8.0`, `redis:7.4-alpine`) and starts it next to the project, with 256 MB of memory and 512 MB of disk.
 

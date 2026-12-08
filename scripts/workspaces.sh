@@ -16,7 +16,7 @@
 #   RUNVERSE_HOSTS=runverse.example.com        so other names under that wildcard get a plain 404
 #   WS_APP_ORIGIN=https://runverse.example.com the only page allowed to frame a preview
 #   DOCKER_GID=<gid of /var/run/docker.sock>   printed by workspaces-host.sh
-# Optional: WS_INSTANCE (default runverse), WS_MAX_RUNNING (12), WS_MEMORY_MB (1536), WS_CPUS (1),
+# Optional: WS_INSTANCE (default runverse), WS_MAX_RUNNING (12), WS_MEMORY_MB (2048), WS_CPUS (1),
 #   WS_DISK_MB (3072), WS_IDLE_MINUTES (30), WS_RUNTIME (runsc).
 set -euo pipefail
 cd "$(dirname "$0")/.."

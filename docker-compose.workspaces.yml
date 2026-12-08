@@ -14,7 +14,7 @@ services:
       WS_PREVIEW_URL: ${WS_PREVIEW_URL:-https://rv-{id}-{port}.kmerhosting.com}
       WS_APP_ORIGIN: ${WS_APP_ORIGIN:-} # e.g. https://runverse.example.com: the only page allowed to frame previews
       WS_MAX_RUNNING: ${WS_MAX_RUNNING:-24} # slots; measured on 6 CPU / 12 GB, details in api/src/limits/config.ts
-      WS_MEMORY_MB: ${WS_MEMORY_MB:-1536}
+      WS_MEMORY_MB: ${WS_MEMORY_MB:-2048}
       WS_CPUS: ${WS_CPUS:-1}
       WS_DISK_MB: ${WS_DISK_MB:-3072}
       WS_IDLE_MINUTES: ${WS_IDLE_MINUTES:-30}
