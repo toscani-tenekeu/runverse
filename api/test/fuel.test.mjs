@@ -1,6 +1,8 @@
-// Compute Fuel top-ups against a mocked KmerHosting. The payment endpoints it mocks do not exist yet:
-// they are the contract written at the top of src/fuel/kmerhosting.ts. Run: npm test
+// Compute Fuel top-ups against a mocked KmerHosting. The mock follows the live charge-request API
+// (KmerHosting/api src/charges.ts): UUID ids, approval page /pay/?request=<id>, 201 then 200 for the same
+// Idempotency-Key, errors as { error: { code, message, request_id } }, and the same checks on the body. Run: npm test
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { after, beforeEach, test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
@@ -13,7 +15,9 @@ import { topups } from '../dist/fuel/topup.js';
 
 const ALICE = '11111111-1111-4111-8111-111111111111';
 const BOB = '22222222-2222-4222-8222-222222222222';
-const KEY = 'test-server-key';
+const KEY = 'kh_live_test_server_key';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RETURN_URL = 'http://localhost:8085/api/fuel';
 const quiet = { warn() {}, error() {} };
 
 let mock; // what the fake KmerHosting knows and has seen
@@ -30,23 +34,33 @@ const server = createServer((req, res) => {
     if (req.url === '/oauth/token') return send(200, { access_token: 'kh_oauth_test', token_type: 'Bearer' });
     if (req.url === '/oauth/revoke') { mock.revoked.push(new URLSearchParams(raw).get('token')); return send(200, {}); }
     if (req.url === '/v1/account') return send(200, { data: { id: mock.account, email: 'a@example.com', status: 'active' } });
-    if (req.headers.authorization !== `Bearer ${KEY}`) return send(401, { error: { code: 'invalid_api_key' } });
+    const fail = (status, code) => send(status, { error: { code, message: code, request_id: randomUUID() } });
+    if (req.headers.authorization !== `Bearer ${KEY}`) return fail(401, 'invalid_api_key');
     if (req.method === 'POST' && req.url === '/v1/charge-requests') {
-      if (mock.createStatus >= 400) return send(mock.createStatus, { error: { code: 'not_found' } });
+      if (mock.createStatus >= 400) return fail(mock.createStatus, 'merchant_inactive');
       const idem = req.headers['idempotency-key'];
-      if (!mock.byKey.has(idem)) {
-        const b = JSON.parse(raw);
-        const id = `chg_${mock.charges.size + 1}`;
+      if (!/^[A-Za-z0-9._:-]{8,128}$/.test(idem ?? '')) return fail(400, 'idempotency_key_required');
+      const b = JSON.parse(raw);
+      if (!UUID.test(b.customer_id)) return fail(400, 'invalid_customer_id');
+      if (!Number.isSafeInteger(b.amount_micros) || b.amount_micros <= 0 || b.amount_micros % 10_000) return fail(400, 'invalid_amount');
+      if (b.currency !== 'USD') return fail(400, 'unsupported_currency');
+      if (!/^[A-Za-z0-9._:-]{1,128}$/.test(b.reference)) return fail(400, 'invalid_reference');
+      if (typeof b.description !== 'string' || !b.description || b.description.length > 200) return fail(400, 'invalid_description');
+      if (b.return_url !== RETURN_URL) return fail(400, 'return_url_not_allowed');
+      const created = !mock.byKey.has(idem);
+      if (created) {
+        const id = randomUUID();
         mock.charges.set(id, {
           id, status: 'pending', customer_id: b.customer_id, amount_micros: b.amount_micros, currency: b.currency, reference: b.reference,
-          approval_url: mock.approval ?? `${base}/approve/${id}`,
+          description: b.description, return_url: b.return_url, refunded_amount_micros: 0,
+          approval_url: mock.approval ?? `${base}/pay/?request=${id}`,
         });
         mock.byKey.set(idem, id);
       }
-      return send(201, { data: mock.charges.get(mock.byKey.get(idem)) });
+      return send(created ? 201 : 200, { data: mock.charges.get(mock.byKey.get(idem)), request_id: randomUUID() });
     }
     const found = mock.charges.get(req.url.split('/').pop());
-    return found ? send(200, { data: found }) : send(404, { error: { code: 'not_found' } });
+    return found ? send(200, { data: found, request_id: randomUUID() }) : fail(404, 'charge_request_not_found');
   });
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
@@ -90,6 +104,13 @@ test('a paid order is credited once, at the server price', async () => {
   await orders.start(ALICE);
   const charge = onlyCharge();
   assert.equal(charge.amount_micros, 3_000_000);
+  const sent = mock.requests.find(r => r.url === '/v1/charge-requests');
+  assert.equal(sent.headers.authorization, `Bearer ${KEY}`);
+  assert.equal(sent.headers['idempotency-key'], `rv-fuel-${charge.reference}`);
+  assert.deepEqual(JSON.parse(sent.body), {
+    customer_id: ALICE, amount_micros: 3_000_000, currency: 'USD', reference: charge.reference,
+    description: 'Runverse: 4000 Compute Fuel', return_url: RETURN_URL,
+  });
   await orders.refresh(charge.reference);
   assert.equal(ledger.balance(ALICE), 0, 'nothing before it is paid');
   charge.status = 'paid';
@@ -121,9 +142,9 @@ test('a lost answer is retried with the same Idempotency-Key', async () => {
   assert.equal(ledger.orders(ALICE)[0].status, 'pending');
 });
 
-test('without the payment endpoint (today) the order fails and nothing is credited', async () => {
+test('a refused payment request (merchant switched off) fails the order and nothing is credited', async () => {
   const { ledger, orders } = service();
-  mock.createStatus = 404;
+  mock.createStatus = 403;
   await assert.rejects(orders.start(ALICE), /not available/);
   assert.equal(ledger.orders(ALICE)[0].status, 'failed');
   assert.equal(ledger.balance(ALICE), 0);
@@ -204,7 +225,7 @@ test('sign in, buy, come back: the page shows the fuel and never the key', async
 
   const buy = await post({ origin: 'http://localhost:8085' });
   assert.equal(buy.statusCode, 303);
-  assert.equal(buy.headers.location, `${base}/approve/chg_1`);
+  assert.equal(buy.headers.location, `${base}/pay/?request=${onlyCharge().id}`);
   assert.equal(onlyCharge().amount_micros, 3_000_000, 'the posted amount is ignored');
 
   onlyCharge().status = 'paid';

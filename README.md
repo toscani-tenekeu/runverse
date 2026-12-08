@@ -192,9 +192,9 @@ Copy `.env.example` to `.env` and change what you need:
 | `WS_HOST_ROOT` | `/var/lib/runverse-ws` | Project storage prepared by `workspaces-host.sh` |
 | `DOCKER_GID` | `999` | Group id of `/var/run/docker.sock` on the host |
 
-### Compute Fuel top-ups (not usable yet)
+### Compute Fuel top-ups
 
-Meant for the hosted service; leave them off on your own server. **No money can move today:** the public KmerHosting API can say who a customer is, but has no way yet to take a payment for another application. The contract Runverse expects is described at the top of [`api/src/fuel/kmerhosting.ts`](api/src/fuel/kmerhosting.ts). Runverse also does not meter usage yet, so nothing burns the fuel.
+Meant for the hosted service; leave them off on your own server. Payments go through the KmerHosting charge-request API: the visitor approves each top-up on the KmerHosting dashboard and pays from their KmerHosting account credit. It needs a merchant key and an OAuth client registered by KmerHosting (the contract is at the top of [`api/src/fuel/kmerhosting.ts`](api/src/fuel/kmerhosting.ts)). Runverse does not meter usage yet, so nothing burns the fuel, and a refund on KmerHosting does not take fuel back.
 
 With `FUEL_TOPUPS=true`, `/api/fuel` shows a wallet where a visitor signs in with a KmerHosting account and buys a fixed pack. This does not change who can use the editor, and when sign-in is on, the wallet is behind it too.
 

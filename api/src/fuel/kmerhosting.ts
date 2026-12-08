@@ -5,16 +5,19 @@ import type { FuelConfig } from './config.js';
 // 1. Who is this? Available today: OAuth authorization code with PKCE (scope account:read), then
 //    GET /v1/account. The token is used for that one request and revoked.
 //
-// 2. Take a payment. Being added to KmerHosting (KmerHosting/api#13 and the dashboard approval page); until
-//    it is live, every top-up ends with "not available". The server key must be a KmerHosting merchant key
-//    (scope charges:write, granted by KmerHosting) used from its registered IPv4 address.
+// 2. Take a payment: the KmerHosting charge-request API (KmerHosting/api, docs in KmerHosting/dash
+//    docs/CHARGE_REQUESTS.md). The server key must be a KmerHosting merchant key (scope charges:write,
+//    granted by KmerHosting) used from its registered IPv4 address, and return_url must be one of the
+//    merchant's registered addresses (here <FUEL_PUBLIC_URL>/api/fuel).
 //
 //    POST /v1/charge-requests      Authorization: Bearer <server key>, Idempotency-Key: <one per order>
 //      { customer_id, amount_micros, currency: "USD", reference, description, return_url }
+//      201 created, 200 for a repeated Idempotency-Key with the same body.
 //    GET  /v1/charge-requests/{id} Authorization: Bearer <server key>
-//    Both answer { data: { id, status, customer_id, amount_micros, currency, reference, approval_url } }
-//    with status pending | paid | cancelled | expired | failed. Only that customer can approve the request,
-//    on a KmerHosting page (approval_url), and is charged at most once.
+//    Both answer { data: { id, status, customer_id, amount_micros, currency, reference, approval_url, ... } }
+//    with status pending | paid | cancelled | expired | failed; approval_url is
+//    https://dash.kmerhosting.com/pay/?request=<id>. Only that customer can approve the request, and is
+//    charged at most once. A refund keeps "paid" (refunded_amount_micros); Runverse does not take fuel back.
 
 export interface Charge {
   id: string;
