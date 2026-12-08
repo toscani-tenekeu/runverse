@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.6.0 (2026-12-08)
+
+### Added
+- Hosted plans end to end: accounts, metering, allowances, per-plan limits, subscriptions (#98) ([#99](https://github.com/toscani-tenekeu/runverse/pull/99))
+
 ## 1.5.0 (2026-12-08)
 
 ### Added
