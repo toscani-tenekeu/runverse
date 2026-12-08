@@ -1,7 +1,8 @@
+import { layout } from './layout.js';
 import { MILLI, type Account, type Order, type UsageRow } from './ledger.js';
 import { PLANS, isPaid, rank, type PlanId, type Size } from './plans.js';
 
-// The account page: plan, Compute Fuel, usage, projects and payments. Plain HTML without scripts; every
+// The account page: plan, Compute Fuel, usage, projects and payments. Plain HTML (the frame is in layout.ts); every
 // button is a form posted to this site (checked for its Origin), and payments are approved on KmerHosting.
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -33,7 +34,7 @@ export interface View {
   message?: string;
 }
 
-const button = (action: string, label: string, fields: Record<string, string> = {}, kind = 'button') =>
+const button = (action: string, label: string, fields: Record<string, string> = {}, kind = 'btn') =>
   `<form method="post" action="${action}">${Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join('')}<button class="${kind}">${esc(label)}</button></form>`;
 
 function planCard(id: PlanId, a: Account, now: number): string {
@@ -43,22 +44,22 @@ function planCard(id: PlanId, a: Account, now: number): string {
   const allowance = p.period === 'day' ? `${p.allowance} Compute Fuel per day` : `${p.allowance.toLocaleString('en-US')} Compute Fuel per month`;
   let action = '';
   if (current) {
-    action = a.next_plan && isPaid(id) ? button('/api/account/plan', `Keep ${p.name}`, { plan: id }, 'button ghost') : '<p class="tag">Your plan</p>';
+    action = a.next_plan && isPaid(id) ? button('/api/account/plan', `Keep ${p.name}`, { plan: id }, 'btn btn-ghost') : '<p class="tag">Your plan</p>';
   } else if (a.next_plan === id) {
     action = `<p class="tag">From ${day(a.period_end ?? now)}</p>`;
   } else if (id === 'r1') {
-    action = a.plan === 'anon' ? '' : button('/api/account/plan', 'Go back to Runverse 1 at the end of the month', { plan: id }, 'button ghost');
+    action = a.plan === 'anon' ? '' : button('/api/account/plan', 'Go back to Runverse 1 at the end of the month', { plan: id }, 'btn btn-ghost');
   } else if (a.plan === 'r1' || rank(id) > rank(a.plan) || (a.period_end !== null && now >= a.period_end)) {
     action = button('/api/account/plan', `Choose ${p.name}`, { plan: id });
   } else {
-    action = button('/api/account/plan', `Switch to ${p.name} at renewal`, { plan: id }, 'button ghost');
+    action = button('/api/account/plan', `Switch to ${p.name} at renewal`, { plan: id }, 'btn btn-ghost');
   }
   return `<article class="plan${current ? ' current' : ''}">
 <h3>${p.name}</h3><p class="price">${price}</p><p class="allow">${allowance}</p>
 <ul><li>Projects up to ${p.maxCpus} vCPU, ${p.maxMemoryMb / 1024} GB</li><li>${p.diskMb / 1024} GB disk per project</li>
 <li>${p.kept} kept, ${p.running} running at once</li><li>Sleeps after ${p.idleMinutes >= 60 ? `${p.idleMinutes / 60} h` : `${p.idleMinutes} min`} idle</li>
 <li>Per database ${p.dbMemoryMb >= 1024 ? `${p.dbMemoryMb / 1024} GB` : `${p.dbMemoryMb} MB`} memory, ${p.dbDiskMb >= 1024 ? `${p.dbDiskMb / 1024} GB` : `${p.dbDiskMb} MB`} disk</li>${p.topups ? '<li>Top-ups when the tank is empty</li>' : ''}</ul>
-${action}</article>`;
+<div class="plan-end">${action}</div></article>`;
 }
 
 export function page(view: View): string {
@@ -91,7 +92,7 @@ ${b.total <= 0 ? `<p class="alert">The tank is empty: projects are stopped and r
 <div class="actions">
 ${view.renewable ? button('/api/account/renew', `Renew ${PLANS[(a.next_plan && isPaid(a.next_plan) ? a.next_plan : a.plan) as PlanId].name}: ${dollars(PLANS[(a.next_plan && isPaid(a.next_plan) ? a.next_plan : a.plan) as PlanId].priceMicros)} for a month`) : ''}
 ${user && plan.topups && view.topup ? button('/api/fuel/topups', `Buy ${view.topup.fuel.toLocaleString('en-US')} fuel for ${dollars(view.topup.priceMicros)}`) : ''}
-${user ? '' : '<a class="button" href="/api/fuel/login">Sign in with KmerHosting</a>'}
+${user ? '' : '<a class="btn" href="/api/fuel/login">Sign in with KmerHosting</a>'}
 </div>
 ${user ? '<p class="muted small">Payments are approved by you on KmerHosting, one at a time. Nothing is ever charged automatically.</p>' : `<p class="muted small">Signing in gives you Runverse 1 for free: ${PLANS.r1.allowance} Compute Fuel per day, your projects in every browser, and paid plans when you need more.</p>`}
 </section>`);
@@ -113,87 +114,41 @@ ${button('/api/account/plan', p.priceMicros ? `Continue to KmerHosting to pay ${
 </ul></details>`);
 
       const projects = view.projects ?? [];
-      parts.push(`<h2 class="section">Projects</h2>${projects.length ? `<table><tr><th>Project</th><th>Template</th><th>Size</th><th>Link works until</th></tr>${projects.map(p => `<tr>
-<td><a href="/s/${p.id}">${p.id}</a></td><td>${esc(p.template)}</td>
-<td><form method="post" action="/api/account/projects/${p.id}/size" class="inline"><select name="size" aria-label="Size of ${p.id}">${(view.sizes ?? []).map(s => `<option value="${s.id}"${s.id === p.size ? ' selected' : ''}>${s.label}</option>`).join('')}</select><button class="link">Save</button></form></td>
-<td>${day(p.expiresAt)}</td></tr>`).join('')}</table>
+      parts.push(`<h2 class="section">Projects</h2>${projects.length ? `<table class="rates"><thead><tr><th>Project</th><th>Template</th><th>Size</th><th>Link works until</th></tr></thead><tbody>${projects.map(p => `<tr>
+<td data-label="Project"><a class="mono" href="/s/${p.id}">${p.id}</a></td><td data-label="Template">${esc(p.template)}</td>
+<td data-label="Size"><form method="post" action="/api/account/projects/${p.id}/size" class="inline"><select name="size" aria-label="Size of ${p.id}">${(view.sizes ?? []).map(s => `<option value="${s.id}"${s.id === p.size ? ' selected' : ''}>${s.label}</option>`).join('')}</select><button class="btn btn-ghost btn-small">Save</button></form></td>
+<td data-label="Link works until">${day(p.expiresAt)}</td></tr>`).join('')}</tbody></table>
 <p class="muted small">A bigger size burns more fuel while the project is awake (20 per GB per hour). A new size applies the next time the project starts.</p>`
         : '<p class="muted">Projects you make in the editor while signed in show up here, in any browser.</p>'}`);
 
       const usage = view.usage ?? [];
       const total = (k: keyof UsageRow) => usage.reduce((n, r) => n + Number(r[k]), 0);
-      parts.push(`<h2 class="section">Usage, last 7 days</h2>${usage.length ? `<table><tr><th>Day (UTC)</th><th>What</th><th>vCPU-min</th><th>GB-hours</th><th>MB sent</th><th>Fuel</th></tr>${usage.map(r => `<tr>
-<td>${r.day}</td><td>${r.ws === 'runs' ? 'Snippet runs' : `Project ${esc(r.ws)}`}</td><td>${(r.cpu_ms / 60_000).toFixed(1)}</td><td>${(r.mem_mb_ms / 1024 / 3_600_000).toFixed(2)}</td><td>${(r.egress_bytes / 1e6).toFixed(1)}</td><td>${number(r.fuel_milli)}</td></tr>`).join('')}
-<tr class="sum"><td colspan="5">Total</td><td>${number(total('fuel_milli'))}</td></tr></table>` : '<p class="muted">Nothing used yet.</p>'}
-<p class="muted small">Compute Fuel = vCPU-minutes used + 20 &times; GB-hours of memory reserved + 50 &times; GB sent to the internet. Measured every minute.</p>`);
+      parts.push(`<h2 class="section">Usage, last 7 days</h2>${usage.length ? `<table class="rates"><thead><tr><th>Day (UTC)</th><th>What</th><th>vCPU-min</th><th>GB-hours</th><th>MB sent</th><th>Fuel</th></tr></thead><tbody>${usage.map(r => `<tr>
+<td data-label="Day (UTC)">${r.day}</td><td data-label="What">${r.ws === 'runs' ? 'Snippet runs' : `Project ${esc(r.ws)}`}</td><td data-label="vCPU-min">${(r.cpu_ms / 60_000).toFixed(1)}</td><td data-label="GB-hours">${(r.mem_mb_ms / 1024 / 3_600_000).toFixed(2)}</td><td data-label="MB sent">${(r.egress_bytes / 1e6).toFixed(1)}</td><td data-label="Fuel">${number(r.fuel_milli)}</td></tr>`).join('')}
+<tr class="sum"><td colspan="5">Total</td><td data-label="Fuel">${number(total('fuel_milli'))}</td></tr></tbody></table>` : '<p class="muted">Nothing used yet.</p>'}
+<p class="formula">Compute Fuel = vCPU-minutes used + 20 &times; GB-hours of memory reserved + 50 &times; GB sent to the internet. Measured every minute.</p>`);
 
       const orders = view.orders ?? [];
       if (orders.length) {
-        parts.push(`<h2 class="section">Payments</h2><table><tr><th>Date (UTC)</th><th>What</th><th>Price</th><th>Status</th></tr>${orders.map(o => `<tr>
-<td>${when(o.created_at)}</td><td>${o.kind === 'plan' && o.plan ? `${PLANS[o.plan].name}, one month` : `${number(o.fuel_milli)} Compute Fuel`}</td><td>${dollars(o.price_micros)}</td>
-<td>${o.status === 'pending' && o.approval_url ? `<a href="${esc(o.approval_url)}">${LABEL.pending}</a>` : LABEL[o.status]}</td></tr>`).join('')}</table>`);
+        parts.push(`<h2 class="section">Payments</h2><table class="rates"><thead><tr><th>Date (UTC)</th><th>What</th><th>Price</th><th>Status</th></tr></thead><tbody>${orders.map(o => `<tr>
+<td data-label="Date (UTC)">${when(o.created_at)}</td><td data-label="What">${o.kind === 'plan' && o.plan ? `${PLANS[o.plan].name}, one month` : `${number(o.fuel_milli)} Compute Fuel`}</td><td data-label="Price">${dollars(o.price_micros)}</td>
+<td data-label="Status">${o.status === 'pending' && o.approval_url ? `<a href="${esc(o.approval_url)}">${LABEL.pending}</a>` : LABEL[o.status]}</td></tr>`).join('')}</tbody></table>`);
       }
-      parts.push(button('/api/account/logout', 'Sign out', {}, 'link signout'));
+      parts.push(`<div class="signout">${button('/api/account/logout', 'Sign out', {}, 'btn btn-ghost btn-small')}</div>`);
     } else {
       parts.push(`<h2 class="section">Plans</h2><div class="plans">${(['r1', 'r2', 'r3'] as PlanId[]).map(id => {
         const p = PLANS[id];
         return `<article class="plan"><h3>${p.name}</h3><p class="price">${p.priceMicros ? `${dollars(p.priceMicros)} <small>per month</small>` : '$0'}</p>
 <p class="allow">${p.period === 'day' ? `${p.allowance} per day` : `${p.allowance.toLocaleString('en-US')} per month`}</p>
-<a class="button${id === 'r1' ? '' : ' ghost'}" href="/api/fuel/login?next=${encodeURIComponent(id === 'r1' ? '/api/account' : `/api/account?plan=${id}`)}">${id === 'r1' ? 'Start free' : `Choose ${p.name}`}</a></article>`;
+<div class="plan-end"><a class="btn${id === 'r1' ? '' : ' btn-ghost'}" href="/api/fuel/login?next=${encodeURIComponent(id === 'r1' ? '/api/account' : `/api/account?plan=${id}`)}">${id === 'r1' ? 'Start free' : `Choose ${p.name}`}</a></div></article>`;
       }).join('')}</div>`);
     }
   } else {
-    parts.push('<section class="card"><p><a class="button" href="/api/fuel/login">Sign in with KmerHosting</a></p></section>');
+    // No account to show: a refused or failed request, with its message above.
+    parts.push('<p><a class="btn" href="/api/account">Back to your account</a></p>');
   }
 
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Your account - Runverse</title>
-<style>
-:root{color-scheme:light dark;--ink:#0B1220;--muted:#5B6678;--line:#E3E8EF;--bg:#F7F9FC;--surface:#fff;--blue:#2563eb;--tint:#EEF3FD;--warn:#B42318}
-@media (prefers-color-scheme:dark){:root{--ink:#E6ECF5;--muted:#8A96AC;--line:#1E2836;--bg:#060A12;--surface:#0C1320;--tint:#132036;--warn:#F97066}}
-*{box-sizing:border-box}
-body{font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
-main{max-width:60rem;margin:0 auto;padding:2rem 1.25rem 4rem}
-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem}
-header a{color:inherit;text-decoration:none;font-weight:700;letter-spacing:-.02em;font-size:1.2rem}
-header nav a{font-weight:500;font-size:.95rem;margin-left:1rem;color:var(--muted)}
-h1{font-size:1.9rem;letter-spacing:-.03em;margin:.2rem 0 1rem}h2{margin:.2rem 0 .6rem;font-size:1.35rem;letter-spacing:-.02em}h2.section{margin-top:2.2rem}
-h3{margin:0 0 .3rem}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:1.4rem 1.5rem;margin-bottom:1rem}
-.confirm{border-color:var(--blue)}
-.muted{color:var(--muted)}.small{font-size:.88rem}
-.meters{display:flex;flex-wrap:wrap;gap:2.2rem;margin:1rem 0}
-.big{font-size:2.1rem;font-weight:650;margin:0;letter-spacing:-.03em}.big span{font-size:1rem;font-weight:400;color:var(--muted)}
-.meters .muted{margin:0;font-size:.88rem}
-.actions{display:flex;flex-wrap:wrap;gap:.6rem;margin:.6rem 0}
-form{margin:0}form.inline{display:flex;gap:.5rem;align-items:center}
-.button{display:inline-block;font:inherit;font-weight:600;padding:.6rem 1.1rem;border:1px solid var(--blue);border-radius:10px;background:var(--blue);color:#fff;text-decoration:none;cursor:pointer;transition:background-color .15s}
-.button:hover{background:#1d4ed8}
-.button.ghost{background:transparent;color:var(--blue)}.button.ghost:hover{background:var(--tint)}
-.link{font:inherit;border:0;background:none;color:var(--blue);cursor:pointer;padding:.2rem .4rem;border-radius:6px}.link:hover{background:var(--tint)}
-.signout{margin-top:2rem;color:var(--muted)}
-.alert{color:var(--warn);font-weight:600}
-.notice{background:var(--tint);border-radius:12px;padding:.8rem 1rem;font-weight:500}
-.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
-.plan{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:1.2rem 1.3rem;display:flex;flex-direction:column;gap:.3rem}
-.plan.current{border-color:var(--blue)}
-.plan .price{font-size:1.6rem;font-weight:650;margin:0}.plan .price small{font-size:.85rem;font-weight:400;color:var(--muted)}
-.plan .allow{margin:0;font-weight:600}.plan ul{padding-left:1.1rem;margin:.4rem 0 .9rem;color:var(--muted);font-size:.92rem;flex:1}
-.tag{margin:0;color:var(--blue);font-weight:600}
-.rules{margin-top:1rem}.rules summary{cursor:pointer;color:var(--blue);padding:.3rem .4rem;border-radius:6px;display:inline-block}.rules summary:hover{background:var(--tint)}
-.rules li{margin:.4rem 0}
-table{width:100%;border-collapse:collapse;font-size:.92rem;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}
-tr.sum td{font-weight:600}
-select{font:inherit;padding:.3rem .4rem;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit}
-td a{color:var(--blue)}
-</style></head><body><main>
-<header><a href="/">runverse</a><nav><a href="/#pricing">Pricing</a><a href="/editor">Editor</a></nav></header>
-<h1>Your account</h1>
+  return layout('Your account - Runverse', `<h1>Your account</h1>
 ${view.message ? `<p class="notice" role="alert">${esc(view.message)}</p>` : ''}
-${parts.join('\n')}
-</main></body></html>`;
+${parts.join('\n')}`);
 }
-
-
