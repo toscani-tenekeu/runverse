@@ -196,11 +196,11 @@ h2{font-size:clamp(2rem,4.2vw,3.5rem);line-height:1.02;letter-spacing:-.03em}
 .lang-go{
   display:flex;flex-direction:column;align-items:center;gap:14px;
   min-width:clamp(150px,15vw,200px);padding:clamp(24px,4vh,36px) 24px;
-  color:inherit;text-decoration:none;cursor:pointer;
+  color:inherit;text-decoration:none;cursor:pointer;transition:background-color .25s;
 }
+.lang-go:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .lang-go:focus-visible{outline:2px solid var(--accent);outline-offset:-6px;border-radius:12px}
-.lang .tile{width:clamp(76px,8vw,104px);transition:transform .5s var(--ease),box-shadow .5s var(--ease)}
-.lang:hover .tile{transform:translateY(-8px) rotate(-5deg);box-shadow:0 0 0 1.5px var(--accent),0 22px 34px -18px rgba(8,18,38,.5)}
+.lang .tile{width:clamp(76px,8vw,104px)}
 .name{font-weight:600;font-size:1.08rem;line-height:1.2;text-align:center}
 .ext{font:500 .78rem var(--mono);color:var(--muted);margin-top:-10px}
 .rail.alt .lang .tile{border-radius:50%}
@@ -298,14 +298,16 @@ code.k{font:500 .9em var(--mono);color:var(--ink);background:var(--surface);box-
 .cta-title{font-size:clamp(1.6rem,3.4vw,2.6rem);line-height:1.1;letter-spacing:-.03em;margin:0 0 28px}
 .cta-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .cta-card{
+  position:relative;isolation:isolate;overflow:hidden;
   display:flex;align-items:center;gap:20px;padding:28px 32px;border-radius:16px;border:0;cursor:pointer;
   font:inherit;text-align:left;text-decoration:none;color:var(--ink);background:var(--surface);
-  box-shadow:inset 0 0 0 1.5px var(--line);transition:box-shadow .25s,transform .25s var(--ease);
+  box-shadow:inset 0 0 0 1.5px var(--line);transition:color .35s var(--ease);
 }
-.cta-card:hover{box-shadow:inset 0 0 0 1.5px var(--ink);transform:translateY(-2px)}
+.cta-card::before{content:"";position:absolute;inset:0;background:var(--btn-fill);transform:translateY(101%);transition:transform .45s var(--ease);z-index:-1}
+.cta-card:hover{color:var(--bg)}
+.cta-card:hover::before{transform:translateY(0)}
 .cta-card svg{width:36px;height:36px;flex-shrink:0}
 .cta-card--primary{background:var(--accent);color:var(--on-accent);box-shadow:none}
-.cta-card--primary:hover{box-shadow:0 14px 30px -14px rgba(8,18,38,.45)}
 .cta-card__text{display:flex;flex-direction:column;gap:4px}
 .cta-card__label{font-size:1.25rem;font-weight:700;letter-spacing:-.02em}
 .cta-card__hint{font-size:.95rem;opacity:.75}
@@ -351,15 +353,14 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
 .pick{
   display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 8px 14px;border-radius:14px;
   text-decoration:none;box-shadow:inset 0 0 0 1px var(--line);
-  transition:box-shadow .25s,transform .3s var(--ease),background-color .25s;
+  transition:box-shadow .25s,background-color .25s;
   animation:tileIn .5s var(--ease) both;animation-delay:calc(var(--i) * 16ms);
 }
-.pick .tile{width:58px;border-radius:17px;transition:transform .4s var(--ease)}
+.pick .tile{width:58px;border-radius:17px}
 .pick .name{font-size:.96rem}
 .pick .ext{margin-top:-8px}
-.pick:hover,.pick:focus-visible,.pick.first{box-shadow:inset 0 0 0 1.5px var(--accent);outline:none}
-.pick:hover{transform:translateY(-3px)}
-.pick:hover .tile{transform:rotate(-6deg) scale(1.05)}
+.pick:focus-visible,.pick.first{box-shadow:inset 0 0 0 1.5px var(--accent);outline:none}
+.pick:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 @keyframes tileIn{from{opacity:0;transform:translateY(12px) scale(.95)}}
 .empty{margin:0;padding:6px 26px 30px;color:var(--muted)}
 .empty a{color:var(--accent-text)}
