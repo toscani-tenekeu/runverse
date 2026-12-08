@@ -20,6 +20,7 @@ import { useTheme } from './theme';
 import { ImportDialog, ImportReportDialog, SettingsDialog, ShareDialog, formatDate, type ImportKind } from './Settings';
 import { MAX_FILES as IMPORT_MAX_FILES, MAX_FOLDER_BYTES, formatBytes, readPicked, readWorkspaceZip, setPendingWorkspace, type Skipped } from './import';
 import { rememberLink } from './links';
+import { AccountBadge } from './account/AccountBadge';
 import { WebPreview, buildDocument, type LogLine } from './WebPreview';
 import { buildFrameworkDocument } from './bundler';
 import { modeForFile } from './modes';
@@ -631,6 +632,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
             <Kbd className="ml-auto h-5 text-[10px]">{mod} P</Kbd>
           </button>
           <span className="flex-1 md:hidden" />
+          <AccountBadge className="mr-1" />
 
           <div className="hidden items-center md:flex">
             <TitleAction label="Start over from the example" onClick={reset}><RotateCcw /></TitleAction>

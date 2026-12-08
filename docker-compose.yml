@@ -66,12 +66,12 @@ services:
       # Cloudflare Turnstile on "New project": on when both are set.
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
-      # Compute Fuel top-ups through KmerHosting: off by default (see README).
+      # Hosted plans (KmerHosting sign-in, metering, Compute Fuel, subscriptions, top-ups): off by default (see README).
       FUEL_TOPUPS: ${FUEL_TOPUPS:-false}
       FUEL_PUBLIC_URL: ${FUEL_PUBLIC_URL:-}
       FUEL_KH_CLIENT_ID: ${FUEL_KH_CLIENT_ID:-}
       FUEL_KH_API_KEY: ${FUEL_KH_API_KEY:-}
-      FUEL_ALLOWED_ACCOUNTS: ${FUEL_ALLOWED_ACCOUNTS:-}
+      FUEL_METER_SECONDS: ${FUEL_METER_SECONDS:-60}
       FUEL_PACK_USD_MICROS: ${FUEL_PACK_USD_MICROS:-3000000}
       FUEL_PACK_FUEL: ${FUEL_PACK_FUEL:-4000}
     volumes:

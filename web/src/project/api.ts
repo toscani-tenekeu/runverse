@@ -56,7 +56,7 @@ export const getWorkspaceInfo = (id: string) => req<WorkspaceInfo>(id, `/${id}`)
 /** A place in the waiting room: when every slot is taken, starting a workspace waits in line. */
 export interface QueuePlace { position: number; waiting: number; etaSeconds: number }
 export const workspaceAction = (id: string, action: 'start' | 'stop' | 'restart' | 'heartbeat', active = true) =>
-  req<{ running: boolean; queued?: boolean } & Partial<QueuePlace>>(id, `/${id}/${action}`, { method: 'POST', headers: active ? {} : { 'x-rv-active': '0' } });
+  req<{ running: boolean; queued?: boolean; stoppedFor?: 'fuel'; message?: string } & Partial<QueuePlace>>(id, `/${id}/${action}`, { method: 'POST', headers: active ? {} : { 'x-rv-active': '0' } });
 export const getQueuePlace = (id: string) => req<{ running: boolean; queued: boolean } & Partial<QueuePlace>>(id, `/${id}/queue`);
 export const leaveQueue = (id: string) => req<{ left: boolean }>(id, `/${id}/queue`, { method: 'DELETE' });
 export const deleteWorkspace = (id: string) => req<void>(id, `/${id}`, { method: 'DELETE' });

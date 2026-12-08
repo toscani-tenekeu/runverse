@@ -16,6 +16,8 @@ import { files } from './files.js';
 import { closeClients, ping } from './clients.js';
 import { serviceIp, workspaceNetwork } from '../workspace/runtime.js';
 import { WS } from '../workspace/config.js';
+import { hosted } from '../hosted.js';
+import { setDiskMb } from './store.js';
 
 // Server databases that start together with their workspace (see api/src/limits).
 const LIMITS_RUNNING = Number(process.env.LIMIT_DB_RUNNING_PER_WORKSPACE) || 2;
@@ -66,13 +68,28 @@ export async function reachable(ws: string, engine: EngineId) {
 }
 
 // ---- sidecars ----
+/** Memory of a database: its project's plan (hosted plans) or the install's default. MongoDB needs a little more. */
+const memoryOf = (ws: string, e: ServerEngine) => {
+  const plan = hosted.dbSpec(ws)?.memoryMb;
+  return (plan ? (e === 'mongo' ? Math.max(plan, DEFS.mongo.memoryMb) : plan) : DEFS[e].memoryMb) * MB;
+};
+
+/** A bigger plan gives the database a bigger disk (never a smaller one: the data stays). */
+async function growDisk(r: DbRecord) {
+  const want = hosted.dbSpec(r.ws)?.diskMb;
+  if (!want || want <= r.diskMb) return;
+  await disk.grow(containerName(r.ws, r.engine as ServerEngine), want);
+  setDiskMb(r.ws, r.engine, want);
+  r.diskMb = want;
+}
+
 async function create(r: DbRecord) {
   const e = r.engine as ServerEngine;
   const d = DEFS[e];
   const name = containerName(r.ws, e);
   const net = networkName(r.ws);
   await disk.ensure(name, r.diskMb);
-  const memory = d.memoryMb * MB;
+  const memory = memoryOf(r.ws, e);
   await docker.createContainer(name, {
     Image: d.image,
     Hostname: d.host,
@@ -106,8 +123,14 @@ async function bringUp(r: DbRecord) {
       await docker.pull(DEFS[e].image);
     }
     jobs.set(key, { phase: 'starting' });
-    if (!(await docker.inspect(name))) await create(r);
-    else await disk.ensure(name, r.diskMb);
+    const existing = await docker.inspect(name);
+    if (!existing?.State.Running) await growDisk(r);
+    if (!existing) await create(r);
+    else {
+      await disk.ensure(name, r.diskMb);
+      const memory = memoryOf(r.ws, e);
+      if (!existing.State.Running && existing.HostConfig.Memory !== memory) await docker.update(name, { Memory: memory, MemorySwap: memory });
+    }
     await docker.start(name);
     // Wait until it answers (first start initialises the data folder, which takes a few seconds).
     const until = Date.now() + 120_000;
@@ -133,7 +156,7 @@ async function bringUp(r: DbRecord) {
 /** Adds an engine. Server engines start in the background; the panel follows their status. */
 export async function addEngine(ws: string, engine: EngineId): Promise<void> {
   if (record(ws, engine)) fail(`${NAMES[engine]} is already in this workspace.`, 409);
-  const r: DbRecord = { ws, engine, password: engine === 'sqlite' ? '' : password(), rootPassword: engine === 'sqlite' ? '' : password(), diskMb: LIMITS.diskMb, createdAt: Date.now() };
+  const r: DbRecord = { ws, engine, password: engine === 'sqlite' ? '' : password(), rootPassword: engine === 'sqlite' ? '' : password(), diskMb: hosted.dbSpec(ws)?.diskMb ?? LIMITS.diskMb, createdAt: Date.now() };
   if (engine === 'sqlite') {
     // An empty but valid SQLite file at /workspace/database/database.sqlite (kept if one is already there).
     if (!(await files().read(ws, SQLITE_FILE))?.length) await files().write(ws, SQLITE_FILE, emptySqlite());
@@ -258,7 +281,7 @@ export async function overview(ws: string) {
       engine: r.engine, name: NAMES[r.engine], status, info, createdAt: r.createdAt,
       error: status === 'error' ? failures.get(key) ?? (c?.State.OOMKilled ? 'Stopped: out of memory.' : c?.State.Error || `Exited with code ${c?.State.ExitCode}`) : undefined,
       image: DEFS[e].image,
-      limits: { memoryMb: DEFS[e].memoryMb, cpus: LIMITS.cpus, pids: LIMITS.pids, diskMb: r.diskMb, diskCapped: disk.MODE === 'loop' },
+      limits: { memoryMb: Math.round(memoryOf(ws, e) / MB), cpus: LIMITS.cpus, pids: LIMITS.pids, diskMb: r.diskMb, diskCapped: disk.MODE === 'loop' },
     };
   }));
   return { engines, dotenv: dotenvSnippet(list), envSh: envSh(list) };

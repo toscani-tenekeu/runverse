@@ -46,6 +46,21 @@ export async function ensure(name: string, sizeMb: number) {
   ].join('\n'));
 }
 
+/** Makes a stopped database's disk bigger (ext4 grows offline; it never shrinks). */
+export async function grow(name: string, sizeMb: number) {
+  if (MODE === 'volume') return;
+  const { img, mnt } = paths(name);
+  await onHost(name, [
+    `[ -f ${q(img)} ] || exit 0`,
+    `want=$((${Math.round(sizeMb)} * 1048576))`,
+    `[ "$(stat -c %s ${q(img)})" -lt "$want" ] || exit 0`,
+    `if mountpoint -q ${q(mnt)}; then umount ${q(mnt)}; fi`,
+    `truncate -s ${Math.round(sizeMb)}M ${q(img)}`,
+    `e2fsck -f -y ${q(img)} >/dev/null 2>&1 || true`,
+    `resize2fs ${q(img)} >/dev/null 2>&1`,
+  ].join('\n'));
+}
+
 /** Unmounts (the database must be stopped). Keeps the data. */
 export async function release(name: string) {
   if (MODE === 'volume') return;

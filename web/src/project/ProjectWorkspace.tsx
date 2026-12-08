@@ -34,6 +34,8 @@ import { ProjectExplorer } from './ProjectExplorer';
 import { DatabasePanel } from '../db/DatabasePanel';
 import { PtyTerminal, type PtyTerminalHandle } from './PtyTerminal';
 import { recentlyActive } from '../limits/client';
+import { AccountBadge } from '../account/AccountBadge';
+import { ACCOUNT_URL } from '../account/account';
 import { WaitingBanner, waitForSlot } from '../limits/WaitingRoom';
 
 // A project workspace: the real project on the server, a real shell, and the dev server in the preview.
@@ -68,6 +70,8 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
   const { id, owner, template } = info;
   const [status, setStatus] = useState<Status>(info.running ? 'running' : 'stopped');
   const [statusText, setStatusText] = useState('');
+  /** The tank is empty (hosted plans): the banner links to the account page. */
+  const [fuelOut, setFuelOut] = useState(false);
   const [files, setFiles] = useState<OpenFile[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -110,7 +114,9 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
       }
       setStatus('running');
     } catch (e) {
-      setStatus(e instanceof ApiError && e.busy ? 'busy' : 'error');
+      const fuel = e instanceof ApiError && e.limit === 'fuel';
+      setFuelOut(fuel);
+      setStatus(fuel ? 'stopped' : e instanceof ApiError && e.busy ? 'busy' : 'error');
       setStatusText(e instanceof Error ? e.message : 'The workspace could not start.');
     }
   }, [id, owner]);
@@ -123,7 +129,11 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
       if (document.visibilityState !== 'visible' || status !== 'running') return;
       // An open tab nobody touches doesn't keep the workspace awake (others may be waiting for a slot).
       const r = await workspaceAction(id, 'heartbeat', recentlyActive()).catch(() => null);
-      if (r && !r.running) { setStatus('stopped'); setStatusText('Stopped after a while without activity (sooner when Runverse is busy). Your files are kept.'); }
+      if (r && !r.running) {
+        setStatus('stopped');
+        setFuelOut(r.stoppedFor === 'fuel');
+        setStatusText(r.stoppedFor === 'fuel' && r.message ? r.message : 'Stopped after a while without activity (sooner when Runverse is busy). Your files are kept.');
+      }
     }, 60_000);
     return () => clearInterval(t);
   }, [id, owner, status, info.idleMinutes]);
@@ -456,6 +466,7 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
           >Link works until {formatDate(expiresAt)}</button>
         ) : <span className="text-helper hidden truncate text-xs lg:inline">Link works until {formatDate(expiresAt)}</span>}
         <span className="flex-1" />
+        <AccountBadge className="mr-1" />
         <div className="mr-1 hidden md:flex">
           <LayoutToggles items={[
             { icon: 'left', label: `Explorer (${mod}+B)`, open: filesOpen, onToggle: () => { setDbOpen(false); toggle(filesPanel); } },
@@ -495,6 +506,7 @@ function Project({ info, navigate, dialog, prefs, dark, setTheme }: {
       {(status === 'busy' || status === 'error' || (status === 'stopped' && statusText)) && (
         <div className={cn('flex items-center gap-3 border-b px-4 py-2 text-sm', status === 'error' ? 'bg-destructive/10' : 'bg-layer')}>
           <span className="flex-1">{statusText}</span>
+          {fuelOut && <a href={ACCOUNT_URL} className="text-primary hover:bg-layer-hover shrink-0 rounded-md px-2 py-1 font-medium">Open your account</a>}
           {owner && <Button size="sm" variant="outline" onClick={start}>{status === 'stopped' ? 'Start' : 'Try again'}</Button>}
         </div>
       )}

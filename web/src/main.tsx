@@ -12,6 +12,7 @@ import { takePendingWorkspace } from './import';
 import { load } from './storage';
 import { NewProject } from './project/NewProject';
 import { MyProjects } from './project/MyProjects';
+import { syncAccountProjects } from './account/account';
 import { ProjectWorkspace } from './project/ProjectWorkspace';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -37,7 +38,8 @@ function EditorPage() {
 function SnippetPage() {
   const { id } = snippetRoute.useParams();
   const langs = useQuery(languagesQuery);
-  const snippet = useQuery({ queryKey: ['snippet', id], queryFn: () => getSnippet(id), staleTime: Infinity });
+  // A signed-in account's projects open from any browser: their owner keys are fetched first.
+  const snippet = useQuery({ queryKey: ['snippet', id], queryFn: async () => { await syncAccountProjects(); return getSnippet(id); }, staleTime: Infinity });
   if (langs.isPending || snippet.isPending) return <Message title="Loading…" />;
   if (snippet.error) return <Message title="This link doesn't work." text={snippet.error.message} languages={langs.data} />;
   if (snippet.data.kind === 'workspace') return <ProjectWorkspace key={id} id={id} />;

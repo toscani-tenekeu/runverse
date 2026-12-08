@@ -20,6 +20,7 @@ import { forgetNames, forgetOrphanNames } from './cookies.js';
 import { templateFile } from './templates.js';
 import { deleteDbs, setWorkspaceFiles, startDbs, stopDbs, sweepDbs } from '../db/index.js';
 import { execInput } from './docker.js';
+import { hosted } from '../hosted.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS workspaces (
   id TEXT PRIMARY KEY,
@@ -67,7 +68,7 @@ export const lastActivity = (id: string) => lastActive.get(id);
 
 /** Set by the limits module (api/src/limits): the idle limit, a gate before a start, and a step after it. */
 export const hooks = {
-  idleLimitMs: () => WS.idleMs,
+  idleLimitMs: (_id?: string) => WS.idleMs,
   canStart: async (_id: string): Promise<void> => {},
   afterStart: async (_id: string): Promise<void> => {},
 };
@@ -101,11 +102,15 @@ async function helper(cmd: string[]) {
 }
 
 const QUOTA_BASE = 100_000;
-async function setQuota(id: string, net: number) {
+/** Size of a project: its plan's (hosted plans) or the install's defaults. */
+export const specOf = (id: string) => hosted.projectSpec(id) ?? { cpus: WS.cpus, memoryMb: WS.memoryMb, diskMb: WS.diskMb };
+
+async function setQuota(id: string, net: number, diskMb = specOf(id).diskMb) {
   const project = QUOTA_BASE + net;
   await helper(['xfs_quota', '-x',
     '-c', `project -s -p /ws/ws/${id} ${project}`,
-    '-c', `limit -p bhard=${WS.diskMb}m ihard=${WS.inodes} ${project}`, '/ws']);
+    '-c', `limit -p bhard=${diskMb}m ihard=${WS.inodes} ${project}`, '/ws']);
+  hosted.diskApplied(id, diskMb);
 }
 
 /** Removes quota entries (limits set to 0 drop the entry). */
@@ -180,7 +185,7 @@ async function removeFiles(id: string) {
 // ---- Containers ----
 const inspect = async (id: string) => {
   const r = await docker('GET', `/containers/${containerName(id)}/json`);
-  return r.status === 200 ? r.data as { State: { Running: boolean; Status: string }; Id: string } : null;
+  return r.status === 200 ? r.data as { State: { Running: boolean; Status: string }; Id: string; HostConfig?: { Memory?: number; NanoCpus?: number } } : null;
 };
 
 export async function isRunning(id: string) {
@@ -217,6 +222,7 @@ async function ensureNetwork(ws: WorkspaceRow) {
 
 async function createContainer(ws: WorkspaceRow) {
   const s = subnet(ws.net);
+  const size = specOf(ws.id);
   const host = hostDir(ws.id);
   await call('POST', `/containers/create?name=${containerName(ws.id)}`, {
     Image: WS.image,
@@ -237,9 +243,9 @@ async function createContainer(ws: WorkspaceRow) {
       ReadonlyRootfs: true,
       CapDrop: ['ALL'],
       SecurityOpt: ['no-new-privileges'],
-      Memory: WS.memoryMb * 1024 * 1024,
-      MemorySwap: WS.memoryMb * 1024 * 1024,
-      NanoCpus: Math.round(WS.cpus * 1e9),
+      Memory: size.memoryMb * 1024 * 1024,
+      MemorySwap: size.memoryMb * 1024 * 1024,
+      NanoCpus: Math.round(size.cpus * 1e9),
       // gVisor runs the sandbox's own threads under this limit; RLIMIT_NPROC caps the user's processes.
       PidsLimit: 8192,
       Ulimits: [{ Name: 'nproc', Soft: WS.processes, Hard: WS.processes }, { Name: 'nofile', Soft: 65536, Hard: 65536 }],
@@ -283,11 +289,20 @@ export function start(id: string): Promise<void> {
       if (!ws) throw new Error('This workspace does not exist.');
       const state = await inspect(id);
       if (state?.State.Running) { await connectApi(ws); touch(id); return; }
+      hosted.startGate(id); // hosted plans: an empty fuel tank keeps the project asleep
       await hooks.canStart(id);
       const busy = await running();
       if (busy.length >= WS.maxRunning) throw new BusyError(`All ${WS.maxRunning} workspace slots are in use right now. Try again in a few minutes.`);
       await ensureNetwork(ws);
-      if (!state) await createContainer(ws);
+      // A size change (plan or picked size) takes effect here: the stopped container is made again.
+      const size = specOf(id);
+      let existing = state;
+      if (existing && (existing.HostConfig?.Memory !== size.memoryMb * 1024 * 1024 || existing.HostConfig?.NanoCpus !== Math.round(size.cpus * 1e9))) {
+        await docker('DELETE', `/containers/${containerName(id)}?force=1`);
+        existing = null;
+      }
+      if (hosted.projectSpec(id) && hosted.diskOf(id) !== size.diskMb) await setQuota(id, ws.net, size.diskMb);
+      if (!existing) await createContainer(ws);
       await call('POST', `/containers/${containerName(id)}/start`, undefined, [204, 304]);
       await connectApi(ws);
       touch(id);
@@ -502,7 +517,7 @@ export async function initWorkspaces(log: { info: (m: string) => void; error: (m
       for (const id of await running()) {
         const at = lastActive.get(id);
         if (at === undefined) { touch(id); continue; }
-        if (Date.now() - at > hooks.idleLimitMs()) { log.info(`workspace ${id} idle, stopping`); await stop(id).catch(e => log.error(e)); }
+        if (Date.now() - at > hooks.idleLimitMs(id)) { log.info(`workspace ${id} idle, stopping`); await stop(id).catch(e => log.error(e)); }
       }
       for (const { id } of deadWorkspaces.all(Date.now()) as { id: string }[]) {
         try { log.info(`workspace ${id} expired or deleted, removed: ${(await destroy(id)).join(', ')}`); } catch (e) { log.error(e); }

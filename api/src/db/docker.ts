@@ -75,6 +75,11 @@ export async function stop(name: string, seconds = 10) {
   if (![204, 304, 404].includes(res.status)) throw dockerError(res);
 }
 
+export async function update(name: string, body: Record<string, unknown>) {
+  const res = await call('POST', `/containers/${encodeURIComponent(name)}/update`, body);
+  if (res.status !== 200) throw dockerError(res);
+}
+
 export async function remove(name: string) {
   const res = await call('DELETE', `/containers/${encodeURIComponent(name)}?force=true&v=true`);
   if (![204, 404].includes(res.status)) throw dockerError(res);

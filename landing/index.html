@@ -579,10 +579,10 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
   <section class="section" id="pricing">
     <div class="wrap section-head">
       <h2>Pricing</h2>
-      <p>Runverse is open source. Run it on your own server for $0, or, later, let us run it for you. All prices are in US dollars.</p>
+      <p>Runverse is open source. Run it on your own server for $0, or let us run it for you. All prices are in US dollars.</p>
     </div>
     <div class="wrap">
-      <p class="price-note"><strong>The hosted plans are not available yet.</strong> There are no accounts, no payments and no usage metering today. Their prices and limits are planned and may change. The public instance stays open as a trial, with the limits shown in the <a href="https://github.com/toscani-tenekeu/runverse#online-trial">README</a>.</p>
+      <p class="price-note"><strong>Anonymous demo: 20 Compute Fuel per day, no sign-in.</strong> The editor opens without an account. Without signing in, each internet address gets 20 Compute Fuel per day (refilled at 00:00 UTC), with the trial limits shown in the <a href="https://github.com/toscani-tenekeu/runverse#online-trial">README</a>. Sign in with your KmerHosting account to get Runverse 1 for free, and keep your projects in every browser. <a href="/api/account">Your account</a></p>
       <div class="plans">
         <article class="plan plan--self">
           <h3>Self-hosted</h3>
@@ -612,7 +612,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
             <li><b>Sleep when idle</b>: after 30 minutes</li>
             <li><b>Per database</b>: 256 MB memory, 512 MB disk</li>
           </ul>
-          <div class="plan-end"><p class="soon">Not yet available</p></div>
+          <div class="plan-end"><a class="btn" href="/api/fuel/login?next=%2Fapi%2Faccount">Start free</a></div>
         </article>
         <article class="plan">
           <h3>Runverse 2</h3>
@@ -626,7 +626,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
             <li><b>Sleep when idle</b>: after 2 hours</li>
             <li><b>Per database</b>: 512 MB memory, 2 GB disk</li>
           </ul>
-          <div class="plan-end"><p class="soon">Not yet available</p></div>
+          <div class="plan-end"><a class="btn" href="/api/account?plan=r2">Choose Runverse 2</a></div>
         </article>
         <article class="plan">
           <h3>Runverse 3</h3>
@@ -640,7 +640,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
             <li><b>Sleep when idle</b>: after 4 hours</li>
             <li><b>Per database</b>: 1 GB memory, 5 GB disk</li>
           </ul>
-          <div class="plan-end"><p class="soon">Not yet available</p></div>
+          <div class="plan-end"><a class="btn" href="/api/account?plan=r3">Choose Runverse 3</a></div>
         </article>
       </div>
       <article class="plan plan-wide">
@@ -650,12 +650,11 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
         </div>
         <p class="price">Custom <small>pricing</small></p>
         <div class="plan-end">
-          <p class="soon">Not yet available</p>
           <a href="mailto:team.runverse@kmerhosting.com">Tell us what you need</a>
         </div>
       </article>
       <div class="price-note topup">
-        <strong>Top-ups: $3 for 4,000 Compute Fuel (planned, not yet available).</strong> On Runverse 2 and Runverse 3, you will be able to buy more fuel when the tank is empty instead of waiting for the monthly refill. Top-ups will be paid through KmerHosting&rsquo;s payment gateway. If you often need seven or more top-ups a month on Runverse 2, Runverse 3 costs less.
+        <strong>Top-ups: $3 for 4,000 Compute Fuel.</strong> On Runverse 2 and Runverse 3, you can buy more fuel when the tank is empty instead of waiting for the monthly refill. Bought fuel never expires and is used after the monthly allowance. Plans and top-ups are paid through KmerHosting: you approve each payment on your KmerHosting account, and nothing is charged automatically. Each month&rsquo;s renewal opens 7 days before the month ends; without it, the account goes back to Runverse 1 three days after. If you often need seven or more top-ups a month on Runverse 2, Runverse 3 costs less.
       </div>
       <p class="price-all">Every plan has the same editor: 24 languages, project templates, a terminal, a live preview, MariaDB, PostgreSQL, MongoDB, Redis and SQLite, share links and .zip download. A project lasts up to 30 days at a time, and you can extend it.</p>
 
@@ -680,7 +679,7 @@ footer{margin-top:clamp(88px,14vh,160px);border-top:1px solid var(--line);overfl
           </tbody>
         </table>
         <p><strong>Example.</strong> One hour on a 1 GB project with a 256 MB database, using 9 vCPU-minutes and sending 20 MB: 9 + 25 + 1 = 35 Compute Fuel. A snippet that uses 0.6 seconds of processor time burns 0.01.</p>
-        <p>When the tank is empty, projects will stop and runs will pause. On Runverse 1, you wait for the next daily refill. On Runverse 2 and Runverse 3, you will be able to buy a top-up or wait for the monthly refill. Nothing will be charged automatically, and files are kept until the project expires. Metering is not active yet.</p>
+        <p>When the tank is empty, projects stop and runs pause. In the anonymous demo and on Runverse 1, you wait for the next daily refill (or sign in, or upgrade). On Runverse 2 and Runverse 3, you can buy a top-up or wait for the monthly refill. Nothing is charged automatically, and files are kept until the project expires. Usage is measured every minute; your account page shows it day by day.</p>
       </div>
     </div>
   </section>
