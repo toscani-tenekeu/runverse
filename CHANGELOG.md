@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.3.5 (2026-12-08)
+
+### Docs
+- Stop presenting Runverse as free, keep open-source ([#69](https://github.com/toscani-tenekeu/runverse/pull/69))
+
 ## 1.3.4 (2026-12-06)
 
 ### Added
