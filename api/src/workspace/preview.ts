@@ -5,6 +5,7 @@ import { getSnippet } from '../db.js';
 import { parsePreviewHost, WS } from './config.js';
 import { inboundCookies, knownNames, outboundCookie, rememberNames } from './cookies.js';
 import { isRunning, relayAddress, touch } from './runtime.js';
+import { hosted } from '../hosted.js';
 
 // Dev server previews: https://<id>-<port>.<preview domain>/ is proxied to <port> inside workspace <id>,
 // through the relay in the container (it also reaches servers that only listen on localhost).
@@ -88,6 +89,8 @@ async function onRequest(req: IncomingMessage, res: ServerResponse) {
       return;
     }
     res.writeHead(upRes.statusCode ?? 502, outboundHeaders(upRes.rawHeaders, t));
+    // What a preview sends to its visitors counts as data sent to the internet (hosted plans).
+    upRes.on('data', (c: Buffer) => hosted.previewBytes(t.id, c.length));
     upRes.pipe(res);
   });
   up.on('error', () => { if (!res.headersSent) res.writeHead(502).end(page(502, 'Preview unavailable', 'The dev server closed the connection.')); else res.destroy(); });
@@ -114,7 +117,7 @@ async function onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
   up.on('error', () => socket.destroy());
   socket.on('close', () => up.destroy());
   up.on('close', () => socket.destroy());
-  up.on('data', () => touch(t.id));
+  up.on('data', (c: Buffer) => { touch(t.id); hosted.previewBytes(t.id, c.length); });
   up.pipe(socket).pipe(up);
 }
 

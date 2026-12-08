@@ -1,5 +1,6 @@
-// Compute Fuel top-ups, paid through KmerHosting. Off unless FUEL_TOPUPS=true and every required setting
-// is there: a self-hosted install never sees them. Prices live here, on the server; the browser sends none.
+// Hosted plans: KmerHosting sign-in, metering, Compute Fuel, subscriptions and top-ups paid through KmerHosting.
+// Off unless FUEL_TOPUPS=true (or HOSTED_PLANS=true) and every required setting is there: a self-hosted install
+// never sees any of it. Prices live on the server (here and in plans.ts); the browser sends none.
 
 export interface FuelConfig {
   /** Where visitors reach Runverse, e.g. https://runverse.example.com. */
@@ -14,8 +15,8 @@ export interface FuelConfig {
   /** One top-up: its price in millionths of a US dollar, and the fuel it adds. */
   priceMicros: number;
   fuel: number;
-  /** KmerHosting account ids that may buy; "*" is every account. Empty: nobody. */
-  allowed: string[];
+  /** How often running projects are metered. */
+  meterMs: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -38,7 +39,8 @@ function positive(name: string, value: string): number {
 
 /** null when top-ups are off; throws when they are asked for but cannot work. */
 export function fuelConfig(env: Env = process.env): FuelConfig | null {
-  if (env.FUEL_TOPUPS?.trim().toLowerCase() !== 'true') return null;
+  const on = (name: string) => env[name]?.trim().toLowerCase() === 'true';
+  if (!on('FUEL_TOPUPS') && !on('HOSTED_PLANS')) return null;
   const required = (name: string) => {
     const value = env[name]?.trim();
     if (!value) throw new Error(`${name} is not set`);
@@ -54,9 +56,6 @@ export function fuelConfig(env: Env = process.env): FuelConfig | null {
     authorizeUrl: url('FUEL_KH_AUTHORIZE_URL', optional('FUEL_KH_AUTHORIZE_URL', 'https://dash.kmerhosting.com/oauth/authorize')),
     priceMicros: positive('FUEL_PACK_USD_MICROS', optional('FUEL_PACK_USD_MICROS', '3000000')),
     fuel: positive('FUEL_PACK_FUEL', optional('FUEL_PACK_FUEL', '4000')),
-    allowed: optional('FUEL_ALLOWED_ACCOUNTS', '').split(/[\s,]+/).filter(Boolean).map(a => a.toLowerCase()),
+    meterMs: positive('FUEL_METER_SECONDS', optional('FUEL_METER_SECONDS', '60')) * 1000,
   };
 }
-
-export const mayBuy = (config: FuelConfig, account: string) =>
-  config.allowed.includes('*') || config.allowed.includes(account.toLowerCase());

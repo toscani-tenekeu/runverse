@@ -1,6 +1,7 @@
 import type { FuelConfig } from './config.js';
 import { KmerHostingError, type Charge, type KmerHosting } from './kmerhosting.js';
-import { MILLI, type Ledger, type Order } from './ledger.js';
+import { MILLI, type Ledger, type Order, type OrderKind, type OrderPurpose } from './ledger.js';
+import { PLANS, type PlanId } from './plans.js';
 
 // An order's life: creating -> pending -> paid (or closed). Fuel is added only after Runverse itself has
 // asked KmerHosting about the payment: nothing a browser or a return address says is taken as proof.
@@ -10,6 +11,11 @@ type Log = { warn(obj: object, msg: string): void; error(obj: object, msg: strin
 const GIVE_UP_MS = 24 * 3_600_000;
 
 export class Unavailable extends Error {}
+
+/** What to buy: a fuel pack, or a month of a paid plan. Built on the server only. */
+export interface OrderSpec { kind: OrderKind; priceMicros: number; fuel: number; plan?: PlanId; purpose?: OrderPurpose; forPeriod?: number | null }
+
+const day = (at: number) => new Date(at).toISOString().slice(0, 10);
 
 export function topups(config: FuelConfig, ledger: Ledger, api: KmerHosting, log: Log) {
   const mine = (o: Order, c: Charge) => c.reference === o.id && c.customer_id.toLowerCase() === o.account
@@ -26,7 +32,9 @@ export function topups(config: FuelConfig, ledger: Ledger, api: KmerHosting, log
   };
 
   async function create(o: Order) {
-    const description = `Runverse: ${o.fuel_milli / MILLI} Compute Fuel`;
+    const description = o.kind === 'plan' && o.plan
+      ? `Runverse: ${PLANS[o.plan].name}, one month${o.purpose === 'renew' && o.for_period ? ` from ${day(o.for_period)}` : ''}`
+      : `Runverse: ${(o.fuel_milli / MILLI).toLocaleString('en-US')} Compute Fuel`;
     const c = await api.createCharge(o, description, `${config.publicUrl}/api/fuel`);
     const page = approvalPage(c.approval_url);
     if (!mine(o, c) || !page) throw new KmerHostingError(0, 'KmerHosting sent a payment request that does not match the order');
@@ -63,17 +71,25 @@ export function topups(config: FuelConfig, ledger: Ledger, api: KmerHosting, log
 
   return {
     refresh,
-    /** Starts (or resumes) the account's top-up and returns the KmerHosting page where it is approved. */
-    async start(account: string): Promise<string> {
-      let o = ledger.openOrder(account, config.priceMicros, config.fuel);
+    /** Starts (or resumes) the account's order and returns the KmerHosting page where it is approved. */
+    async start(account: string, spec: OrderSpec): Promise<string> {
+      const same = (o: Order) => o.price_micros === spec.priceMicros && o.fuel_milli === spec.fuel * MILLI
+        && (o.plan ?? null) === (spec.plan ?? null) && (o.purpose ?? null) === (spec.purpose ?? null) && (o.for_period ?? null) === (spec.forPeriod ?? null);
+      const make = () => ledger.openOrder(account, spec.priceMicros, spec.fuel, { kind: spec.kind, plan: spec.plan, purpose: spec.purpose, forPeriod: spec.forPeriod });
+      let o = make();
       if (o.status === 'pending') {
         await refresh(o.id); // it may have been paid or have expired since it was shown
         o = ledger.order(o.id)!;
-        if (o.status !== 'pending') o = ledger.openOrder(account, config.priceMicros, config.fuel);
+        if (o.status !== 'pending') o = make();
+      }
+      if (!same(o)) {
+        // A different order is open (another plan, or a top-up asked in another tab). It may already exist at
+        // KmerHosting, so it is never dropped here: the customer approves or cancels it there.
+        throw new Unavailable('Another payment is waiting for your approval on KmerHosting. Approve or cancel it there first (it also expires after an hour). Nothing was charged.');
       }
       if (o.status === 'creating') await refresh(o.id);
       const now = ledger.order(o.id)!;
-      if (now.status !== 'pending' || !now.approval_url) throw new Unavailable('Top-ups are not available right now. Nothing was charged.');
+      if (now.status !== 'pending' || !now.approval_url) throw new Unavailable('Payments are not available right now. Nothing was charged.');
       return now.approval_url;
     },
     /** Payments approved while nobody was looking at the page. */

@@ -93,8 +93,9 @@ Shortcuts: `Ctrl+Enter` run, `Ctrl+P` go to a file or run a command, `Ctrl+B` fi
 - Everything is deleted when its link expires: 7 days by default, 30 days at most. You can extend it from My projects.
 - When all slots are taken you wait in a short queue. Each visitor can create a limited number of projects per hour and run a few at once.
 - Projects can download packages (npm, Composer, pip, git) but cannot send email or reach other servers' private networks. Mining and heavy traffic are stopped.
+- Usage is metered in Compute Fuel: each internet address (IPv6: each /64) gets 20 per day without signing in, refilled at 00:00 UTC. A project is paid by the address that created it. When the fuel is used up, projects stop and runs pause until the refill; files stay. Signing in with a KmerHosting account gives Runverse 1 (50 per day, free) and the paid plans on the [pricing page](https://runverse.kmerhosting.com/#pricing).
 
-What we keep: only what you create (code, files, databases) and only until its link expires, plus your IP address next to each project to enforce the limits above, deleted with the project. If a project is stopped for abuse (mining, flooding), that IP is kept in the abuse record so it can be blocked. No account, no analytics, no ads, no tracking cookies. Don't put real secrets or personal data in a trial project.
+What we keep: only what you create (code, files, databases) and only until its link expires, plus your IP address next to each project to enforce the limits above, deleted with the project. The fuel counter of an address is kept under a keyed hash of the address, for 3 days. If a project is stopped for abuse (mining, flooding), that IP is kept in the abuse record so it can be blocked. No analytics, no ads, no tracking cookies; signing in is optional. Don't put real secrets or personal data in a trial project.
 
 For real work, host your own copy: it is the same software, without these limits.
 
@@ -192,21 +193,24 @@ Copy `.env.example` to `.env` and change what you need:
 | `WS_HOST_ROOT` | `/var/lib/runverse-ws` | Project storage prepared by `workspaces-host.sh` |
 | `DOCKER_GID` | `999` | Group id of `/var/run/docker.sock` on the host |
 
-### Compute Fuel top-ups
+### Hosted plans (Compute Fuel)
 
-Meant for the hosted service; leave them off on your own server. Payments go through the KmerHosting charge-request API: the visitor approves each top-up on the KmerHosting dashboard and pays from their KmerHosting account credit. It needs a merchant key and an OAuth client registered by KmerHosting (the contract is at the top of [`api/src/fuel/kmerhosting.ts`](api/src/fuel/kmerhosting.ts)). Runverse does not meter usage yet, so nothing burns the fuel, and a refund on KmerHosting does not take fuel back.
+Meant for the hosted service; leave them off on your own server. With `FUEL_TOPUPS=true` (or `HOSTED_PLANS=true`) and the KmerHosting settings below, Runverse:
 
-With `FUEL_TOPUPS=true`, `/api/fuel` shows a wallet where a visitor signs in with a KmerHosting account and buys a fixed pack. This does not change who can use the editor, and when sign-in is on, the wallet is behind it too.
+- lets visitors sign in with a KmerHosting account (`/api/account`, also at `/account`). Every account has a plan: Runverse 1 ($0, 50 Compute Fuel per day), Runverse 2 ($6 a month, 9,000) or Runverse 3 ($25 a month, 45,000). Plans, prices and limits are in [`api/src/fuel/plans.ts`](api/src/fuel/plans.ts). Projects made while signed in belong to the account (any browser can open them) and get the plan's limits: size, disk, kept and running projects, sleep delay, database memory and disk;
+- keeps the editor open without sign-in as an anonymous demo: 20 Compute Fuel per day per address (IPv6 per /64), kept as a keyed hash for 3 days. An anonymous project is paid by the address that created it;
+- meters every running project (workspace and databases) each minute, and every snippet run: Compute Fuel = vCPU-minutes used + 20 x GB-hours of memory reserved + 50 x GB sent to the internet. Data sent out is read from each project's bridge (`/sys/devices/virtual/net`, mounted read-only), so traffic to the project's own databases is not counted, plus what its previews send. Usage takes from the period's allowance first, then from bought fuel (which never expires), and never goes below zero. When the tank is empty, projects stop and runs pause; files are kept;
+- takes payments through the KmerHosting charge-request API: the customer approves every payment (a month of a plan, or a top-up of `FUEL_PACK_FUEL` for `FUEL_PACK_USD_MICROS`, on paid plans only) on the KmerHosting dashboard. Nothing is charged automatically: the renewal opens 7 days before a month ends, and an account not renewed within 3 days after goes back to Runverse 1. It needs a merchant key and an OAuth client registered by KmerHosting (the contract is at the top of [`api/src/fuel/kmerhosting.ts`](api/src/fuel/kmerhosting.ts)). A refund on KmerHosting does not take anything back in Runverse.
 
 | Variable | Default | Description |
 |---|---|---|
-| `FUEL_TOPUPS` | `false` | `true` turns the wallet on, if the three settings below are also set |
+| `FUEL_TOPUPS` | `false` | `true` turns the hosted plans on, if the three settings below are also set |
 | `FUEL_PUBLIC_URL` | (empty) | Your Runverse address (`https://...`) |
 | `FUEL_KH_CLIENT_ID` | (empty) | OAuth client registered with KmerHosting, with the redirect address `<FUEL_PUBLIC_URL>/api/fuel/callback` |
 | `FUEL_KH_API_KEY` | (empty) | Server key for payment requests. Keep it in `.env` only |
-| `FUEL_ALLOWED_ACCOUNTS` | (empty) | KmerHosting account ids that may buy, separated by commas; `*` for all. Empty: nobody |
 | `FUEL_PACK_USD_MICROS` | `3000000` | Price of a top-up in millionths of a US dollar (3 USD) |
 | `FUEL_PACK_FUEL` | `4000` | Compute Fuel in a top-up |
+| `FUEL_METER_SECONDS` | `60` | How often running projects are metered |
 
 ### Update
 

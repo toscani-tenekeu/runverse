@@ -4,6 +4,7 @@ import { BusyError, lastActivity, running, start, stop } from '../workspace/runt
 import { LIMITS } from './config.js';
 import { ownerOf } from './store.js';
 import type { Visitor } from './identity.js';
+import { hosted } from '../hosted.js';
 
 // Workspace slots, the waiting room, and the idle timeout that shrinks as slots fill up.
 //
@@ -214,19 +215,22 @@ export async function tick(log: { info: (m: string) => void; error: (m: unknown)
     const idle = ids.filter(id => !admitted.has(id))
       .map(id => ({ id, idleMs: now - (lastActivity(id) ?? now) }))
       .sort((a, b) => b.idleMs - a.idleMs);
-    const limit = idleLimitMs(false);
-    let stopped = 0;
+    const load = idleLimitMs(false);
+    const gone = new Set<string>();
     for (const w of idle) {
-      if (w.idleMs <= limit) break;
+      // Hosted plans: each project sleeps after its own plan's delay (paid plans ignore the load).
+      const limit = hosted.idleMs(w.id, load);
+      if (w.idleMs <= limit) continue;
       log.info(`workspace ${w.id} idle ${Math.round(w.idleMs / 60_000)} min (limit ${limit / 60_000} min), stopping`);
       await stop(w.id).catch(e => log.error(e));
-      stopped++;
+      gone.add(w.id);
     }
     // People waiting and still no room: the longest-idle workspaces past the queue limit give up their slots, one per waiter.
     const { count } = await used(true);
     const lowMemory = (await memAvailableMb()) < LIMITS.minFreeMb;
     let short = lowMemory ? waiters.length : Math.min(waiters.length, count + waiters.length - WS.maxRunning);
-    for (const w of idle.slice(stopped)) {
+    for (const w of idle) {
+      if (gone.has(w.id) || hosted.keepsSlot(w.id)) continue;
       if (short <= 0 || w.idleMs <= LIMITS.idleQueueMinutes * 60_000) break;
       log.info(`workspace ${w.id} idle ${Math.round(w.idleMs / 60_000)} min while ${waiters.length} wait, stopping`);
       await stop(w.id).catch(e => log.error(e));

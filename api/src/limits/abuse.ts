@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { WS, containerName } from '../workspace/config.js';
 import { docker } from '../workspace/docker.js';
-import { stop } from '../workspace/runtime.js';
+import { specOf, stop } from '../workspace/runtime.js';
 import { LIMITS } from './config.js';
 import { addBan, addFlag, flagCountSince, lastFlagOf } from './store.js';
 import { runningNow } from './slots.js';
@@ -48,7 +48,7 @@ export async function sample(log: { info: (m: string) => void; error: (m: unknow
     const cpu = prev && now > prev.at ? (s.cpuNs - prev.cpuNs) / 1e6 / (now - prev.at) : 0; // in CPUs
     samples.set(id, { cpuNs: s.cpuNs, at: now, cpu, memMb: s.memMb });
     if (!prev) return;
-    const quota = h.throttledAt ? LIMITS.throttleCpus : WS.cpus;
+    const quota = h.throttledAt ? LIMITS.throttleCpus : specOf(id).cpus;
     if (cpu < quota * LIMITS.cpuHot) { h.hotSince = null; return; }
     h.hotSince ??= prev.at;
     const hotFor = now - h.hotSince;
@@ -108,7 +108,7 @@ export async function afterStart(id: string) {
   heat.delete(id);
   samples.delete(id);
   const dev = await wsDevice();
-  const body: Record<string, unknown> = { NanoCpus: Math.round(WS.cpus * 1e9) };
+  const body: Record<string, unknown> = { NanoCpus: Math.round(specOf(id).cpus * 1e9) };
   if (dev && LIMITS.diskWriteMbps > 0) body.BlkioDeviceWriteBps = [{ Path: dev, Rate: Math.round(LIMITS.diskWriteMbps * 1048576) }];
   if (dev && LIMITS.diskWriteIops > 0) body.BlkioDeviceWriteIOps = [{ Path: dev, Rate: LIMITS.diskWriteIops }];
   await docker('POST', `/containers/${containerName(id)}/update`, body);

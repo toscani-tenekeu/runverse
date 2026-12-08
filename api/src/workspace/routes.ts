@@ -10,6 +10,7 @@ import { FsError, clean, list, makeDir, move, readFile, remove, writeFile, zipTo
 import { BusyError, createFiles, destroy, getWorkspace, isRunning, onStop, restart, start, stop, touch } from './runtime.js';
 import { dropSessions, handleTerminal } from './terminal.js';
 import { availableTemplates, templateById } from './templates.js';
+import { FuelEmptyError, hosted } from '../hosted.js';
 import { copyDevSettings, defaultCommand, registerDevServer, saveDevSettings } from './devserver.js';
 
 const ID = /^[a-z0-9]{8}$/;
@@ -46,6 +47,7 @@ const at = (rel: string) => `/workspace/${rel}`;
 const fail = (reply: FastifyReply, e: unknown) => {
   if (e instanceof FsError) return reply.code(e.status).send({ message: e.message });
   if (e instanceof BusyError) return reply.code(503).send({ message: e.message, busy: true });
+  if (e instanceof FuelEmptyError) return reply.code(402).send({ message: e.message, limit: 'fuel', link: e.link });
   throw e;
 };
 
@@ -113,7 +115,7 @@ export async function registerWorkspaces(app: FastifyInstance) {
       id: w.id, template: t ?? { id: w.ws.template, name: w.ws.template }, expiresAt: w.link.expiresAt,
       owner: w.owner, running: await isRunning(w.id),
       previewUrl: previewUrl(w.id, 0).replace(/-0\./, '-{port}.'),
-      idleMinutes: Math.round(WS.idleMs / 60_000),
+      idleMinutes: Math.round(hosted.idleMs(w.id, WS.idleMs) / 60_000),
       maxDays: Math.round(MAX_LIFE / DAY),
     };
   });
@@ -172,7 +174,8 @@ export async function registerWorkspaces(app: FastifyInstance) {
     const up = await isRunning(w.id);
     // x-rv-active: 0 means the tab is open but nobody typed, clicked or scrolled for a while: not activity.
     if (up && req.headers['x-rv-active'] !== '0') touch(w.id);
-    return { running: up };
+    const why = up ? null : hosted.stoppedFor(w.id);
+    return why ? { running: up, stoppedFor: 'fuel', message: why, link: '/api/account' } : { running: up };
   });
 
   // Ports something listens on inside the workspace, so the preview can offer the dev server.

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import Fastify from 'fastify';
+import Fastify, { type FastifyRequest } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import { LANGUAGES, byId } from './languages.js';
-import { execute, runtimes, type PistonRuntime } from './piston.js';
+import { execute, runtimes, type PistonResult, type PistonRuntime } from './piston.js';
 import { COOKIE, isEnabled, checkLogin, initAuth, newSession, username, validSession } from './auth.js';
 import { db, deleteSnippet, getSnippet, purgeExpired, saveSnippet, checkToken, type Snippet } from './db.js';
 import { WS } from './workspace/config.js';
@@ -14,6 +14,7 @@ import { dbRoutes, reconnectRunning } from './db/index.js';
 import { registerLimits } from './limits/index.js';
 import { visitor } from './limits/identity.js';
 import { registerFuel } from './fuel/index.js';
+import { FuelEmptyError, hosted } from './hosted.js';
 
 // Baked in at build time (Docker build args set by scripts/deploy.sh); package.json is the fallback.
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string };
@@ -54,6 +55,25 @@ app.addHook('onRequest', async (req, reply) => {
   const path = req.url.split('?')[0];
   if (!path.startsWith('/api/') || path === '/api/health' || path === '/api/version' || path.startsWith('/api/auth/')) return;
   if (!validSession(req.headers.cookie)) return reply.code(401).send({ message: 'Sign in to continue.' });
+});
+
+// Cross-site request forgery: a state-changing request must come from Runverse's own pages. Project previews
+// live on other host names (often under the same parent domain, so SameSite cookies do not stop them): a request
+// with a foreign Origin is refused, and one carrying the account cookie must say where it comes from.
+const APP_ORIGIN = (process.env.FUEL_PUBLIC_URL || process.env.WS_APP_ORIGIN || '').trim().replace(/\/+$/, '');
+const appOrigin = (() => { try { return APP_ORIGIN ? new URL(APP_ORIGIN).origin : null; } catch { return null; } })();
+function sameOrigin(origin: string, host: string | undefined) {
+  try {
+    const u = new URL(origin);
+    return appOrigin ? u.origin === appOrigin : !!host && u.host === host;
+  } catch { return false; }
+}
+app.addHook('onRequest', async (req, reply) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS' || !req.url.startsWith('/api/')) return;
+  const origin = req.headers.origin;
+  const signedIn = /(?:^|;\s*)(?:__Host-)?rv_account=/.test(req.headers.cookie ?? '');
+  const ok = typeof origin === 'string' ? sameOrigin(origin, req.headers.host) : !signedIn;
+  if (!ok) return reply.code(403).send({ message: 'This request did not come from Runverse.' });
 });
 
 const cookie = (value: string, maxAge: number, secure: boolean) =>
@@ -131,6 +151,19 @@ const shareBody = {
   properties: { ...shareProperties, expiresIn: { type: 'string', enum: Object.keys(EXPIRY), default: '7d' } },
 } as const;
 
+// Hosted plans: runs burn Compute Fuel (the processor time Piston measured, and its memory for that long).
+function fuelGate(req: FastifyRequest) {
+  try { hosted.runGate(req); return null; } catch (e) {
+    if (e instanceof FuelEmptyError) return { message: e.message, limit: 'fuel', link: e.link };
+    throw e;
+  }
+}
+function charge(req: FastifyRequest, result: PistonResult) {
+  const cpu = (result.run?.cpu_time ?? 0) + (result.compile?.cpu_time ?? 0);
+  const wall = (result.run?.wall_time ?? 0) + (result.compile?.wall_time ?? 0);
+  try { hosted.chargeRun(req, cpu, wall); } catch (e) { req.log.error(e); }
+}
+
 // Shared checks for /run and /snippets beyond what the JSON schema covers.
 function checkCode(body: Snippet): string | null {
   if (!byId.has(body.language)) return `Unknown language "${body.language}".`;
@@ -203,6 +236,8 @@ app.post<{ Body: Snippet & { request?: HttpRequest } }>('/api/run', {
 
   const { files, tidy, error: layoutError } = adaptFiles(lang.id, req.body.files);
   if (layoutError) return reply.code(400).send({ message: layoutError });
+  const empty = fuelGate(req);
+  if (empty) return reply.code(402).send(empty);
 
   // A backend framework answers one HTTP request per run: the harness goes first and reads the request from stdin.
   const harness = harnessFor(lang.id);
@@ -214,6 +249,7 @@ app.post<{ Body: Snippet & { request?: HttpRequest } }>('/api/run', {
     files: harness ? [harness, ...files] : files,
     stdin: request ? JSON.stringify(request) : req.body.stdin, // time and memory limits come from Piston's config (docker-compose.yml)
   });
+  charge(req, result);
   const pick = (s?: typeof result.run) => s && { stdout: tidy(s.stdout), stderr: tidy(s.stderr), code: s.code, signal: s.signal };
   if (!harness) {
     return { run: pick(result.run), compile: pick(result.compile), durationMs: Date.now() - started, version: rt.version };
@@ -263,6 +299,9 @@ app.post<{ Body: { files: Snippet['files']; folders?: string[]; cwd: string; com
     });
   }
 
+  const empty = fuelGate(req);
+  if (empty) return reply.code(402).send(empty);
+
   // Folder names only contain letters, digits, dot, dash, underscore and "/" (checked above), so quoting them is safe.
   const q = (v: string) => `'${v}'`;
   const dirs = [...new Set([...folders, ...(cwd ? [cwd] : [])])];
@@ -283,6 +322,7 @@ app.post<{ Body: { files: Snippet['files']; folders?: string[]; cwd: string; com
     files: [{ name: '__rv_terminal.sh', content: script }, ...files],
     stdin: '',
   });
+  charge(req, result);
   const out = result.run.stdout;
   const at = out.lastIndexOf(TERM_MARK);
   const nextCwd = at >= 0 ? out.slice(at + TERM_MARK.length).trim() : cwd;

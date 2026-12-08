@@ -2,7 +2,7 @@ const PISTON_URL = process.env.PISTON_URL ?? 'http://localhost:2000';
 
 export interface PistonRuntime { language: string; version: string; aliases: string[] }
 export interface PistonPackage { language: string; language_version: string; installed: boolean }
-export interface Stage { stdout: string; stderr: string; code: number | null; signal: string | null; output: string }
+export interface Stage { stdout: string; stderr: string; code: number | null; signal: string | null; output: string; cpu_time?: number; wall_time?: number }
 export interface PistonResult { language: string; version: string; run: Stage; compile?: Stage; message?: string }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {

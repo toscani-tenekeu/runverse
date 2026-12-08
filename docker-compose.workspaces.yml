@@ -38,3 +38,5 @@ services:
     # gVisor, as a normal user, with no capabilities, on a network that can't reach the API.
     volumes:
       - ${WS_HOST_ROOT:-/var/lib/runverse-ws}:/ws
+      # Hosted plans meter the data each project sends out from its bridge's counters (read-only).
+      - /sys/devices/virtual/net:/host/net:ro

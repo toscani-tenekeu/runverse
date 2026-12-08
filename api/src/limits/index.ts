@@ -13,6 +13,7 @@ import {
 import { afterStart, cooldown, sample } from './abuse.js';
 import { verifyTurnstile } from './turnstile.js';
 import { startAdminServer } from './admin.js';
+import { FuelEmptyError, hosted } from '../hosted.js';
 
 // Fair sharing and abuse limits, wired into the API from the outside: request hooks in front of the existing
 // routes, and the runtime's hooks (idle limit, start gate, after-start step). See config.ts for every setting.
@@ -57,7 +58,14 @@ export async function registerLimits(app: FastifyInstance) {
     if (cls === 'create') {
       if (banned(reply, v)) return;
       if (url === '/api/snippets') return;
-      if (ownedCount(v) >= LIMITS.workspacesPerVisitor) {
+      // Signed in (hosted plans): the plan's number of kept projects instead of the per-visitor one.
+      const account = hosted.accountOf(req);
+      const plan = account ? hosted.accountLimits(account) : null;
+      if (plan) {
+        if (plan.keptNow >= plan.kept) {
+          return reply.code(429).send({ limit: 'workspaces', link: '/api/account', message: `${plan.plan} keeps up to ${plan.kept} projects. Delete one you no longer need (My projects), or move to a bigger plan.` });
+        }
+      } else if (ownedCount(v) >= LIMITS.workspacesPerVisitor) {
         return reply.code(429).send({ limit: 'workspaces', message: `You already have ${LIMITS.workspacesPerVisitor} projects. Delete one you no longer need (My projects) to make a new one.` });
       }
       const problem = await verifyTurnstile(req.headers['x-turnstile-token'] as string | undefined, v.ip);
@@ -85,7 +93,25 @@ export async function registerLimits(app: FastifyInstance) {
       if (banned(reply, v)) return;
       const cool = cooldown(id);
       if (cool) return reply.code(423).send({ message: cool, limit: 'flagged' });
-      if (!(await runningNow()).includes(id)) {
+      const up = await runningNow();
+      if (!up.includes(id)) {
+        try { hosted.startGate(id); } catch (e) {
+          if (e instanceof FuelEmptyError) return reply.code(402).send({ message: e.message, limit: 'fuel', link: e.link });
+          throw e;
+        }
+      }
+      // A project of a signed-in account: its plan's number of running projects, counted per account.
+      const account = up.includes(id) ? null : hosted.projectAccount(id);
+      const plan = account ? hosted.accountLimits(account) : null;
+      if (plan) {
+        const mine = up.filter(x => x !== id && hosted.projectAccount(x) === account);
+        if (mine.length >= plan.running) {
+          return reply.code(429).send({
+            limit: 'running', running: mine, queued: [], link: '/api/account',
+            message: `${plan.plan} runs up to ${plan.running} projects at once. Stop one of them to start this one.`,
+          });
+        }
+      } else if (!up.includes(id)) {
         const load = await visitorLoad(v, id);
         if (load.running.length + load.queued.length >= LIMITS.runningPerVisitor) {
           return reply.code(429).send({
@@ -125,7 +151,7 @@ export async function registerLimits(app: FastifyInstance) {
     if (url !== '/api/workspaces' && !/^\/api\/workspaces\/[a-z0-9]{8}\/fork$/.test(url)) return payload;
     try {
       const id = JSON.parse(String(payload)).id;
-      if (typeof id === 'string' && ID.test(id)) recordOwner(id, visitor(req));
+      if (typeof id === 'string' && ID.test(id)) { recordOwner(id, visitor(req)); hosted.onCreated(req, id); }
     } catch { /* not JSON */ }
     return payload;
   });
@@ -155,7 +181,7 @@ export async function registerLimits(app: FastifyInstance) {
   }));
 
   if (!WS.enabled) return;
-  hooks.idleLimitMs = () => idleLimitMs();
+  hooks.idleLimitMs = (id?: string) => (id ? hosted.idleMs(id, idleLimitMs()) : idleLimitMs());
   hooks.canStart = canStart;
   hooks.afterStart = afterStart;
   onStop.push(released);
