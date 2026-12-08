@@ -205,7 +205,7 @@ With `FUEL_TOPUPS=true`, `/api/fuel` shows a wallet where a visitor signs in wit
 | `FUEL_KH_CLIENT_ID` | (empty) | OAuth client registered with KmerHosting, with the redirect address `<FUEL_PUBLIC_URL>/api/fuel/callback` |
 | `FUEL_KH_API_KEY` | (empty) | Server key for payment requests. Keep it in `.env` only |
 | `FUEL_ALLOWED_ACCOUNTS` | (empty) | KmerHosting account ids that may buy, separated by commas; `*` for all. Empty: nobody |
-| `FUEL_PACK_USD_MICROS` | `6000000` | Price of a top-up in millionths of a US dollar (6 USD) |
+| `FUEL_PACK_USD_MICROS` | `3000000` | Price of a top-up in millionths of a US dollar (3 USD) |
 | `FUEL_PACK_FUEL` | `4000` | Compute Fuel in a top-up |
 
 ### Update

@@ -73,7 +73,7 @@ test('off by default; asked for but incomplete is refused', () => {
   assert.throws(() => fuelConfig({ ...env, FUEL_KH_API_URL: 'http://example.com' }), /https/);
   assert.throws(() => fuelConfig({ ...env, FUEL_PACK_USD_MICROS: '-1' }), /FUEL_PACK_USD_MICROS/);
   const config = fuelConfig(env);
-  assert.deepEqual([config.priceMicros, config.fuel], [6_000_000, 4000]);
+  assert.deepEqual([config.priceMicros, config.fuel], [3_000_000, 4000]);
 });
 
 test('off: no routes and no tables', async () => {
@@ -89,7 +89,7 @@ test('a paid order is credited once, at the server price', async () => {
   const { ledger, orders } = service();
   await orders.start(ALICE);
   const charge = onlyCharge();
-  assert.equal(charge.amount_micros, 6_000_000);
+  assert.equal(charge.amount_micros, 3_000_000);
   await orders.refresh(charge.reference);
   assert.equal(ledger.balance(ALICE), 0, 'nothing before it is paid');
   charge.status = 'paid';
@@ -205,7 +205,7 @@ test('sign in, buy, come back: the page shows the fuel and never the key', async
   const buy = await post({ origin: 'http://localhost:8085' });
   assert.equal(buy.statusCode, 303);
   assert.equal(buy.headers.location, `${base}/approve/chg_1`);
-  assert.equal(onlyCharge().amount_micros, 6_000_000, 'the posted amount is ignored');
+  assert.equal(onlyCharge().amount_micros, 3_000_000, 'the posted amount is ignored');
 
   onlyCharge().status = 'paid';
   const page = await app.inject({ url: '/api/fuel', headers: { cookie } });

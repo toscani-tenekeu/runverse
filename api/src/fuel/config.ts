@@ -52,7 +52,7 @@ export function fuelConfig(env: Env = process.env): FuelConfig | null {
     apiUrl: url('FUEL_KH_API_URL', optional('FUEL_KH_API_URL', 'https://api.kmerhosting.com')),
     oauthUrl: url('FUEL_KH_OAUTH_URL', optional('FUEL_KH_OAUTH_URL', 'https://mcp.kmerhosting.com/oauth')),
     authorizeUrl: url('FUEL_KH_AUTHORIZE_URL', optional('FUEL_KH_AUTHORIZE_URL', 'https://dash.kmerhosting.com/oauth/authorize')),
-    priceMicros: positive('FUEL_PACK_USD_MICROS', optional('FUEL_PACK_USD_MICROS', '6000000')),
+    priceMicros: positive('FUEL_PACK_USD_MICROS', optional('FUEL_PACK_USD_MICROS', '3000000')),
     fuel: positive('FUEL_PACK_FUEL', optional('FUEL_PACK_FUEL', '4000')),
     allowed: optional('FUEL_ALLOWED_ACCOUNTS', '').split(/[\s,]+/).filter(Boolean).map(a => a.toLowerCase()),
   };
