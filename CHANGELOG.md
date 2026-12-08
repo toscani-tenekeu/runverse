@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.6.1 (2026-12-08)
+
+### Fixed
+- The account pages follow Runverse's design (#100) ([#101](https://github.com/toscani-tenekeu/runverse/pull/101))
+
 ## 1.6.0 (2026-12-08)
 
 ### Added
