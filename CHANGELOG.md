@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.6.3 (2026-12-08)
+
+### Fixed
+- Use the landing page fonts instead of IBM Plex ([#105](https://github.com/toscani-tenekeu/runverse/pull/105))
+
 ## 1.6.2 (2026-12-08)
 
 ### Fixed
