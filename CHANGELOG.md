@@ -2,6 +2,12 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.4.4 (2026-12-08)
+
+### Fixed
+- Name the cloud plans Cloud 1, Cloud 2 and Cloud 3 ([#95](https://github.com/toscani-tenekeu/runverse/pull/95))
+- Swap the plan names: Cloud Pro at 6 USD, Cloud Plus at 25 USD ([#93](https://github.com/toscani-tenekeu/runverse/pull/93))
+
 ## 1.4.3 (2026-12-08)
 
 ### Added
