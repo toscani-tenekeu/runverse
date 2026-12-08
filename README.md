@@ -192,6 +192,22 @@ Copy `.env.example` to `.env` and change what you need:
 | `WS_HOST_ROOT` | `/var/lib/runverse-ws` | Project storage prepared by `workspaces-host.sh` |
 | `DOCKER_GID` | `999` | Group id of `/var/run/docker.sock` on the host |
 
+### Compute Fuel top-ups (not usable yet)
+
+Meant for the hosted service; leave them off on your own server. **No money can move today:** the public KmerHosting API can say who a customer is, but has no way yet to take a payment for another application. The contract Runverse expects is described at the top of [`api/src/fuel/kmerhosting.ts`](api/src/fuel/kmerhosting.ts). Runverse also does not meter usage yet, so nothing burns the fuel.
+
+With `FUEL_TOPUPS=true`, `/api/fuel` shows a wallet where a visitor signs in with a KmerHosting account and buys a fixed pack. This does not change who can use the editor, and when sign-in is on, the wallet is behind it too.
+
+| Variable | Default | Description |
+|---|---|---|
+| `FUEL_TOPUPS` | `false` | `true` turns the wallet on, if the three settings below are also set |
+| `FUEL_PUBLIC_URL` | (empty) | Your Runverse address (`https://...`) |
+| `FUEL_KH_CLIENT_ID` | (empty) | OAuth client registered with KmerHosting, with the redirect address `<FUEL_PUBLIC_URL>/api/fuel/callback` |
+| `FUEL_KH_API_KEY` | (empty) | Server key for payment requests. Keep it in `.env` only |
+| `FUEL_ALLOWED_ACCOUNTS` | (empty) | KmerHosting account ids that may buy, separated by commas; `*` for all. Empty: nobody |
+| `FUEL_PACK_USD_MICROS` | `6000000` | Price of a top-up in millionths of a US dollar (6 USD) |
+| `FUEL_PACK_FUEL` | `4000` | Compute Fuel in a top-up |
+
 ### Update
 
 ```bash
