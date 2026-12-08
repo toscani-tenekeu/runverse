@@ -165,7 +165,7 @@ const SCRIPT_HASH = `'sha256-${createHash('sha256').update(SCRIPT).digest('base6
 
 /** The pages' Content-Security-Policy. `formTarget`: where a form may be redirected to (KmerHosting). */
 export const csp = (formTarget: string) =>
-  `default-src 'none'; script-src ${SCRIPT_HASH}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' ${formTarget}`;
+  `default-src 'none'; script-src ${SCRIPT_HASH}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' ${formTarget}`;
 
 const LOGO = `<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path class="arc" d="M23.8 8.2A11 11 0 1 0 23.8 23.8"/><path class="play" d="M13.2 11.2 21 16l-7.8 4.8z"/><circle class="planet" cx="27.5" cy="16" r="3.2"/></svg>`;
 const brand = `<a class="brand" href="/" aria-label="Runverse home">${LOGO}<span>runverse</span></a>`;
@@ -201,14 +201,16 @@ export const layout = (title: string, body: string) => `<!doctype html>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="theme-color" content="#EDF0F4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#060A12" media="(prefers-color-scheme: dark)">
-<script>${SCRIPT}</script>
+<script data-cfasync="false">${SCRIPT}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
 <style>${CSS}</style></head><body>
+<!--email_off-->
 ${HEADER}
 <main><div class="wrap">
 ${body}
 </div></main>
 ${FOOTER}
+<!--/email_off-->
 </body></html>`;
