@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 1.4.5 (2026-12-08)
+
+### Fixed
+- Name the hosted plans Runverse 1, Runverse 2 and Runverse 3 ([#97](https://github.com/toscani-tenekeu/runverse/pull/97))
+
 ## 1.4.4 (2026-12-08)
 
 ### Fixed
