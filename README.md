@@ -188,7 +188,7 @@ Copy `.env.example` to `.env` and change what you need:
 | `SHARES_PER_HOUR` | `20` | Share links allowed per visitor IP |
 | `COMPOSE_FILE` | (unset) | `docker-compose.yml:docker-compose.workspaces.yml` to add projects |
 | `WORKSPACES` | `false` | `true` turns projects on (see [Projects and databases](#projects-and-databases)) |
-| `WS_PREVIEW_URL` | `https://rv-{id}-{port}.kmerhosting.com` | Address of a project's dev server; `{id}` and `{port}` are filled in |
+| `WS_PREVIEW_URL` | `https://rv-{id}-{port}.host77.kmerhosting.com` | Address of a project's dev server; `{id}` and `{port}` are filled in |
 | `WS_APP_ORIGIN` | (empty) | Your Runverse address, the only page allowed to show a preview in a frame |
 | `WS_HOST_ROOT` | `/var/lib/runverse-ws` | Project storage prepared by `workspaces-host.sh` |
 | `DOCKER_GID` | `999` | Group id of `/var/run/docker.sock` on the host |

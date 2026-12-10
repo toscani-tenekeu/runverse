@@ -11,7 +11,7 @@ services:
       WS_ROOT: /ws
       WS_HOST_ROOT: ${WS_HOST_ROOT:-/var/lib/runverse-ws}
       WS_INSTANCE: ${WS_INSTANCE:-runverse} # names and labels this install's workspace containers
-      WS_PREVIEW_URL: ${WS_PREVIEW_URL:-https://rv-{id}-{port}.kmerhosting.com}
+      WS_PREVIEW_URL: ${WS_PREVIEW_URL:-https://rv-{id}-{port}.host77.kmerhosting.com}
       WS_APP_ORIGIN: ${WS_APP_ORIGIN:-} # e.g. https://runverse.example.com: the only page allowed to frame previews
       WS_MAX_RUNNING: ${WS_MAX_RUNNING:-24} # slots; measured on 6 CPU / 12 GB, details in api/src/limits/config.ts
       WS_MEMORY_MB: ${WS_MEMORY_MB:-2048}
