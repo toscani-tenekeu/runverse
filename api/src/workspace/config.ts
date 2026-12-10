@@ -25,7 +25,7 @@ export const WS = {
   idleMs: num(env.WS_IDLE_MINUTES, 30) * 60_000,
   createsPerHour: num(env.WS_CREATES_PER_HOUR, 10),
   /** Where a dev server is shown: {id} and {port} are filled in. */
-  previewUrl: env.WS_PREVIEW_URL ?? 'https://rv-{id}-{port}.kmerhosting.com',
+  previewUrl: env.WS_PREVIEW_URL ?? 'https://rv-{id}-{port}.host77.kmerhosting.com',
   /** Runverse's own origin (https://runverse.example.com): the only other page allowed to frame a preview. */
   appOrigin: (env.WS_APP_ORIGIN ?? '').trim().replace(/\/+$/, ''),
   previewPort: num(env.WS_PREVIEW_LISTEN_PORT, 3001),
