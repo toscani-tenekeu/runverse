@@ -36,6 +36,7 @@ cd web && bun install && bun run dev   # editor with hot reload
 
 - Keep each PR focused on one change.
 - Make sure `web` builds, `server` passes clippy and its tests, and `./scripts/smoke.sh` passes for the languages you touched.
+- CI runs on every pull request (Rust, editor build, and the full Docker stack with `scripts/smoke.sh` and `scripts/ci/e2e.py`). It must be green before merge.
 - Write commit messages in the imperative: "Add Zig 0.14", not "Added Zig".
 - Describe what changed and how you tested it. Add a screenshot for UI changes.
 
