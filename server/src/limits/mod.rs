@@ -264,10 +264,11 @@ async fn start_gate(app: &AppState, v: &Visitor, id: &str, headers: &HeaderMap) 
             }
             Some(json_response(202, &body))
         }
-        Err(e) => {
+        Err(slots::SlotError::QueueFull(e)) => {
             let body = json!({ "message": e.0, "busy": true, "limit": "queue" });
             Some(with_header(json_response(503, &body), "retry-after", "120".into()))
         }
+        Err(slots::SlotError::Runtime(e)) => Some(crate::error::ApiError::internal(e).into_response()),
     }
 }
 
