@@ -1,55 +1,48 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+// The snippet workspace (/editor/:lang and shared snippets): files | editor over terminal | output or preview.
+import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { createStore } from 'solid-js/store';
+import { createAsync, useNavigate } from '@solidjs/router';
 import {
-  ChevronRight, Code2, LayoutGrid, Database, Download, Ellipsis, Files, Focus, FolderGit2, FolderInput, Loader2, Moon, PanelBottom, PanelBottomDashed, PanelLeft, PanelLeftDashed, PanelRight, PanelRightDashed, Play, RotateCcw, Search, Settings as SettingsIcon, Share2, Sun, Upload,
-} from 'lucide-react';
-import { useDefaultLayout, usePanelRef, useGroupRef } from 'react-resizable-panels';
-import { toast } from 'sonner';
+  ChevronRightIcon, Code2Icon, DatabaseIcon, DownloadIcon, EllipsisIcon, FilesIcon, FocusIcon, FolderGit2Icon,
+  FolderInputIcon, LayoutGridIcon, Loader2Icon, MoonIcon, PanelBottomIcon, PanelRightIcon, PlayIcon, RotateCcwIcon,
+  SearchIcon, SettingsIcon, Share2Icon, SunIcon, UploadIcon,
+} from 'lucide-solid';
+import {
+  Button, Drawer, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuTrigger, Panel, PanelGroup,
+  ResizeHandle, Tooltip, toast, type PanelGroupHandle, type PanelHandle,
+} from '@/components/ui';
+import { cx } from '@/lib/utils';
+import { formatDate } from '@/lib/format';
 import { languagesQuery, runCode, shareCode, type Code, type Expiry, type Language, type RunResult } from './api';
 import { CodeEditor } from './CodeEditor';
 import { CommandPalette, type PaletteCommand } from './CommandPalette';
 import { downloadWorkspaceZip } from './export';
-import { useDialog } from './Dialog';
-import { Explorer, allFolders, type FileTab } from './Explorer';
+import { createDialog } from './Dialog';
+import { Explorer } from './Explorer';
 import { Breadcrumbs, EditorTabs } from './EditorTabs';
 import { Terminal } from './Terminal';
-import { useEditorPrefs } from './prefs';
+import { editorPrefs } from './prefs';
 import { load, save } from './storage';
-import { useTheme } from './theme';
-import { ImportDialog, ImportReportDialog, SettingsDialog, ShareDialog, formatDate, type ImportKind } from './Settings';
-import { MAX_FILES as IMPORT_MAX_FILES, MAX_FOLDER_BYTES, formatBytes, readPicked, readWorkspaceZip, setPendingWorkspace, type Skipped } from './import';
+import { isDark, setTheme } from './theme';
+import { ImportDialog, ImportReportDialog, SettingsDialog, ShareDialog, type ImportKind, type ImportReport } from './Settings';
+import { MAX_FILES, MAX_FOLDER_BYTES, PATH, formatBytes, readPicked, readWorkspaceZip, setPendingWorkspace } from './import';
 import { rememberLink } from './links';
 import { AccountBadge } from './account/AccountBadge';
-import { WebPreview, buildDocument, type LogLine } from './WebPreview';
+import { WebPreview } from './WebPreview';
+import { buildDocument, type LogLine } from './preview';
 import { buildFrameworkDocument } from './bundler';
 import { modeForFile } from './modes';
 import { ServerPreview, type ServerPreviewHandle } from './ServerPreview';
 import { LanguagePicker } from './workbench/LanguagePicker';
 import { PanelAction } from './workbench/PanelAction';
+import { ActivityButton, GitHubLink, LayoutToggles, Logo, StatusButton, TitleAction } from './workbench/chrome';
+import { allFolders, draftKey, starter, type FileTab } from './workbench/files';
 import { mod } from './workbench/keys';
-import { useMobile } from './workbench/useMobile';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub,
-  DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Kbd } from '@/components/ui/kbd';
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import { Textarea } from '@/components/ui/textarea';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
-import { siGithub } from 'simple-icons';
+import { isMobile } from './workbench/mobile';
+import './workspace.css';
 
 let nextKey = 0;
 const toTabs = (code: Code): FileTab[] => code.files.map(f => ({ key: String(nextKey++), ...f }));
-export const draftKey = (id: string) => `rv-draft-${id}`;
-export const starter = (l: Language): Code => ({ language: l.id, files: l.files ?? [{ name: l.file, content: l.template }], stdin: '' });
-
-// Same rule as the API: up to 5 folder levels, names of letters, digits, dot, dash, underscore.
-const PATH = /^([A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\/){0,4}[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/;
-const MAX_FILES = IMPORT_MAX_FILES;
 
 const EXPIRIES: { id: Expiry; label: string }[] = [
   { id: '1h', label: '1 hour' }, { id: '1d', label: '1 day' }, { id: '7d', label: '7 days' },
@@ -69,191 +62,226 @@ const TERMINAL_HINTS: Record<string, string> = {
   express: 'Commands run with Node.js and Express installed, e.g. node -v',
 };
 
-// Panel sizes are remembered per layout (desktop and phone differ).
-const storage = { getItem: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, setItem: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* not kept */ } } };
+// The explorer is shown unless the person chose to hide it (that choice is remembered on its own, so a one-file
+// program closing it doesn't hide it for a multi-file project, and vice versa for sizes).
 const FILES_OPEN_KEY = 'rv-files-open';
 
-interface Props {
+export interface WorkspaceProps {
   lang: Language;
   initial: Code;
-  // Drafts are kept for /editor/<lang>; a shared snippet stays untouched until it is edited.
+  /** Drafts are kept for /editor/<lang>; a shared snippet stays untouched until it is edited. */
   persist: boolean;
   expiresAt?: number;
 }
 
-export function Workspace({ lang, initial, persist, expiresAt }: Props) {
+export function Workspace(props: WorkspaceProps) {
   const navigate = useNavigate();
-  const dialog = useDialog();
-  const mobile = useMobile();
-  const { dark, setTheme } = useTheme();
-  const { data: languages = [] } = useQuery(languagesQuery);
+  const dialog = createDialog();
+  const languages = createAsync(() => languagesQuery(), { initialValue: [] });
+  const lang = () => props.lang;
   // Pages and frontend frameworks run in the browser; backend frameworks answer requests from the sandbox.
-  const isWeb = lang.id === 'web' || lang.kind === 'browser';
-  const isServer = lang.kind === 'server';
-  const usesPreview = isWeb || isServer;
-  const serverPreview = useRef<ServerPreviewHandle>(null);
+  const isWeb = () => lang().id === 'web' || lang().kind === 'browser';
+  const isServer = () => lang().kind === 'server';
+  const isFramework = () => lang().kind === 'browser';
+  const usesPreview = () => isWeb() || isServer();
+  let serverPreview: ServerPreviewHandle | undefined;
 
-  const [files, setFiles] = useState(() => toTabs(initial));
-  const [folders, setFolders] = useState<string[]>(initial.folders ?? []);
+  const [ws, setWs] = createStore({
+    files: toTabs(props.initial),
+    folders: props.initial.folders ?? ([] as string[]),
+    stdin: props.initial.stdin,
+  });
   // A framework project opens on the file people edit first (App.vue, routes/web.php…), not index.html.
-  const [active, setActive] = useState(() => (files.find(f => f.name === lang.file) ?? files[0]).key);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [stdin, setStdin] = useState(initial.stdin);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const [report, setReport] = useState<{ added: number; replaced: number; skipped: Skipped[] } | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const folderInput = useRef<HTMLInputElement>(null);
-  const zipInput = useRef<HTMLInputElement>(null);
-  const [focus, setFocus] = useState(false);
-  const [palette, setPalette] = useState(false);
+  const [active, setActive] = createSignal((ws.files.find(f => f.name === props.lang.file) ?? ws.files[0]).key);
+  const [collapsed, setCollapsed] = createSignal(new Set<string>());
+  const [settingsOpen, setSettingsOpen] = createSignal(false);
+  const [importOpen, setImportOpen] = createSignal(false);
+  const [report, setReport] = createSignal<ImportReport | null>(null);
+  const [focus, setFocus] = createSignal(false);
+  const [palette, setPalette] = createSignal(false);
   // The Databases view covers the editor area while open; the editor stays mounted underneath.
-  const [dbOpen, setDbOpen] = useState(false);
-  const [cursor, setCursor] = useState({ line: 1, col: 1 });
-  const prefs = useEditorPrefs();
-  const [shared, setShared] = useState<{ id: string; expiresAt: number } | null>(null);
-  const current = files.find(f => f.key === active) ?? files[0];
+  const [dbOpen, setDbOpen] = createSignal(false);
+  const [cursor, setCursor] = createSignal({ line: 1, col: 1 });
+  const [shared, setShared] = createSignal<{ id: string; expiresAt: number } | null>(null);
+  let fileInput!: HTMLInputElement;
+  let folderInput!: HTMLInputElement;
+  let zipInput!: HTMLInputElement;
+  const current = createMemo(() => ws.files.find(f => f.key === active()) ?? ws.files[0]);
 
   // ---- Panels: files | editor over terminal | output. Each can be hidden, resized, and is remembered. ----
-  const filesPanel = usePanelRef();
-  const sidePanel = usePanelRef();
-  const termPanel = usePanelRef();
-  const inputPanel = usePanelRef();
-  const centerGroup = useGroupRef();
-  const mainId = mobile ? 'rv-main-phone' : 'rv-main';
-  const mainLayout = useDefaultLayout({ id: mainId, storage });
-  const centerLayout = useDefaultLayout({ id: 'rv-center', storage });
-  // The explorer is shown unless the person chose to hide it (that choice is remembered on its own,
-  // so a one-file program closing it doesn't hide it for a multi-file project, and vice versa for sizes).
-  const filesWanted = useRef(load<boolean>(FILES_OPEN_KEY) ?? true);
-  const [filesOpen, setFilesOpen] = useState(filesWanted.current);
-  const [sideOpen, setSideOpen] = useState(true);
-  const [termOpen, setTermOpen] = useState(!!centerLayout.defaultLayout && (centerLayout.defaultLayout.terminal ?? 0) > 0);
-  const [termMax, setTermMax] = useState(false);
-  const [mobileFiles, setMobileFiles] = useState(false);
-  const [stdinOpen, setStdinOpen] = useState(() => initial.stdin.length > 0);
-  const beforeMax = useRef<Record<string, number> | null>(null);
-  const beforeFocus = useRef<{ files: boolean; side: boolean; term: boolean } | null>(null);
+  let filesPanel: PanelHandle | undefined;
+  let sidePanel: PanelHandle | undefined;
+  let termPanel: PanelHandle | undefined;
+  let inputPanel: PanelHandle | undefined;
+  let centerGroup: PanelGroupHandle | undefined;
+  const mainId = () => (isMobile() ? 'rv-main-phone' : 'rv-main');
+  const savedCenter = load<Record<string, number>>('rv-layout:rv-center');
+  let filesWanted = load<boolean>(FILES_OPEN_KEY) ?? true;
+  const [filesOpen, setFilesOpen] = createSignal(filesWanted);
+  const [sideOpen, setSideOpen] = createSignal(true);
+  const [termOpen, setTermOpen] = createSignal(!!savedCenter && (savedCenter.terminal ?? 0) > 0);
+  const [termMax, setTermMax] = createSignal(false);
+  const [mobileFiles, setMobileFiles] = createSignal(false);
+  const [stdinOpen, setStdinOpen] = createSignal(props.initial.stdin.length > 0);
+  let beforeMax: Record<string, number> | null = null;
+  let beforeFocus: { files: boolean; side: boolean; term: boolean } | null = null;
 
-  const toggle = (panel: typeof filesPanel, open?: boolean) => {
-    const p = panel.current;
-    if (!p) return;
-    const want = open ?? p.isCollapsed();
-    if (want) p.expand(); else p.collapse();
+  const toggle = (panel: PanelHandle | undefined, open?: boolean) => {
+    if (!panel) return;
+    const want = open ?? panel.isCollapsed();
+    if (want) panel.expand(); else panel.collapse();
   };
   const toggleFiles = () => {
-    if (mobile) return setMobileFiles(o => !o);
-    const open = !!filesPanel.current?.isCollapsed();
+    if (isMobile()) return setMobileFiles(o => !o);
+    const open = !!filesPanel?.isCollapsed();
+    filesWanted = open;
     save(FILES_OPEN_KEY, open);
     toggle(filesPanel, open);
   };
   const toggleSide = () => toggle(sidePanel);
   const toggleTerminal = () => toggle(termPanel);
   const maximizeTerminal = () => {
-    const g = centerGroup.current;
+    const g = centerGroup;
     if (!g) return;
-    if (termMax && beforeMax.current) { g.setLayout(beforeMax.current); beforeMax.current = null; setTermMax(false); return; }
-    beforeMax.current = g.getLayout();
-    termPanel.current?.expand();
+    if (termMax() && beforeMax) { g.setLayout(beforeMax); beforeMax = null; setTermMax(false); return; }
+    beforeMax = g.getLayout();
+    termPanel?.expand();
     g.setLayout({ editor: 0, terminal: 100 });
     setTermMax(true);
   };
-  const toggleFocus = () => setFocus(f => {
-    if (!f) {
-      beforeFocus.current = { files: filesOpen, side: sideOpen, term: termOpen };
-      filesPanel.current?.collapse(); sidePanel.current?.collapse(); termPanel.current?.collapse();
-    } else if (beforeFocus.current) {
-      const b = beforeFocus.current;
-      if (b.files) filesPanel.current?.expand();
-      if (b.side) sidePanel.current?.expand();
-      if (b.term) termPanel.current?.expand();
+  const toggleFocus = () => {
+    if (!focus()) {
+      beforeFocus = { files: filesOpen(), side: sideOpen(), term: termOpen() };
+      filesPanel?.collapse(); sidePanel?.collapse(); termPanel?.collapse();
+    } else if (beforeFocus) {
+      const b = beforeFocus;
+      if (b.files) filesPanel?.expand();
+      if (b.side) sidePanel?.expand();
+      if (b.term) termPanel?.expand();
     }
-    return !f;
-  });
+    setFocus(f => !f);
+  };
+
+  // Apply the remembered explorer choice once the main panels exist (saved sizes may come from another project).
+  const applyFilesWanted = () => queueMicrotask(() => { if (filesWanted) filesPanel?.expand(); else filesPanel?.collapse(); });
 
   // Tabs: the files that are open. Whatever becomes the active file gets a tab; deleted files lose theirs.
-  const [openKeys, setOpenKeys] = useState<string[]>(() => [active]);
-  useEffect(() => {
-    setOpenKeys(keys => {
-      const alive = keys.filter(k => files.some(f => f.key === k));
-      return alive.includes(current.key) ? (alive.length === keys.length ? keys : alive) : [...alive, current.key];
-    });
-  }, [files, current.key]);
+  const [openKeys, setOpenKeys] = createSignal<string[]>([active()]);
+  const tabs = createMemo(() => {
+    const alive = openKeys().filter(k => ws.files.some(f => f.key === k));
+    return alive.includes(current().key) ? alive : [...alive, current().key];
+  });
   const closeTab = (key: string) => {
-    if (openKeys.length < 2) return;
-    const at = openKeys.indexOf(key);
-    const rest = openKeys.filter(k => k !== key);
-    if (key === current.key) setActive(rest[Math.max(0, at - 1)]);
-    setOpenKeys(rest);
+    const keys = tabs();
+    if (keys.length < 2) return;
+    const at = keys.indexOf(key);
+    const rest = keys.filter(k => k !== key);
+    batch(() => {
+      if (key === current().key) setActive(rest[Math.max(0, at - 1)]);
+      setOpenKeys(rest);
+    });
   };
+  // Remember the tabs as shown, so a tab that appeared for the active file stays when another file opens.
+  createEffect(on(tabs, t => {
+    const o = openKeys();
+    if (t.length !== o.length || t.some((k, i) => k !== o[i])) setOpenKeys(t);
+  }));
   const openFile = (key: string) => { setActive(key); setMobileFiles(false); };
 
-  const code = useMemo<Code>(() => ({
-    language: lang.id,
-    files: files.map(({ name, content }) => ({ name, content })),
-    folders,
-    stdin,
-  }), [lang.id, files, folders, stdin]);
+  const code = createMemo<Code>(() => ({
+    language: lang().id,
+    files: ws.files.map(f => ({ name: f.name, content: f.content })),
+    folders: [...ws.folders],
+    stdin: ws.stdin,
+  }));
 
   // Drafts live in localStorage (about 5 MB), so big imported workspaces are not kept as drafts.
-  useEffect(() => {
-    if (!persist) return;
-    const size = code.files.reduce((n, f) => n + f.content.length, 0);
-    save(draftKey(lang.id), size > 1_000_000 ? null : code);
-  }, [persist, lang.id, code]);
+  createEffect(() => {
+    const c = code();
+    if (!props.persist) return;
+    const size = c.files.reduce((n, f) => n + f.content.length, 0);
+    save(draftKey(c.language), size > 1_000_000 ? null : c);
+  });
 
   const flash = (msg: string) => toast(msg);
 
   // ---- Running ----
-  const run = useMutation({ mutationFn: runCode });
+  const [running, setRunning] = createSignal(false);
+  const [result, setResult] = createSignal<RunResult>();
+  const [runError, setRunError] = createSignal<string>();
+  const [runTick, setRunTick] = createSignal(0); // changes when a run starts or finishes
+  let runId = 0;
+  const resetRun = () => { runId++; batch(() => { setRunning(false); setResult(undefined); setRunError(undefined); }); };
+  const startRun = async () => {
+    const id = ++runId;
+    batch(() => { setRunning(true); setRunError(undefined); setResult(undefined); setRunTick(t => t + 1); });
+    try {
+      const r = await runCode(code());
+      if (id === runId) setResult(r);
+    } catch (e) {
+      if (id === runId) setRunError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (id === runId) batch(() => { setRunning(false); setRunTick(t => t + 1); });
+    }
+  };
+
   // Web projects run in the browser: rebuild the preview shortly after each edit.
-  const isFramework = lang.kind === 'browser';
-  const [webDoc, setWebDoc] = useState(() => (lang.id === 'web' ? buildDocument(code.files) : ''));
-  const [webVersion, setWebVersion] = useState(0);
-  const [logs, setLogs] = useState<LogLine[]>([]);
+  const [webDoc, setWebDoc] = createSignal(props.lang.id === 'web' ? buildDocument(code().files) : '');
+  const [webVersion, setWebVersion] = createSignal(0);
+  const [logs, setLogs] = createSignal<LogLine[]>([]);
   // Frameworks are compiled, which is asynchronous; a newer build wins over an older one.
-  const buildCount = useRef(0);
+  let buildCount = 0;
   const rebuild = (reload = false) => {
-    const id = ++buildCount.current;
-    if (!isFramework) {
-      setLogs([]);
-      setWebDoc(buildDocument(code.files));
-      if (reload) setWebVersion(v => v + 1);
+    const id = ++buildCount;
+    const files = code().files;
+    if (!isFramework()) {
+      batch(() => {
+        setLogs([]);
+        setWebDoc(buildDocument(files));
+        if (reload) setWebVersion(v => v + 1);
+      });
       return;
     }
-    buildFrameworkDocument(code.files, lang.id).then(result => {
-      if (id !== buildCount.current) return;
-      setLogs(result.errors.map(text => ({ level: 'error' as const, text })));
-      setWebDoc(result.doc);
-      if (reload) setWebVersion(v => v + 1);
+    void buildFrameworkDocument(files, lang().id).then(built => {
+      if (id !== buildCount) return;
+      batch(() => {
+        setLogs(built.errors.map(text => ({ level: 'error' as const, text })));
+        setWebDoc(built.doc);
+        if (reload) setWebVersion(v => v + 1);
+      });
     });
   };
-  useEffect(() => {
-    if (!isWeb) return;
-    const t = setTimeout(() => rebuild(), isFramework ? 700 : 500);
-    return () => clearTimeout(t);
-  }, [isWeb, code.files]);
+  createEffect(on(() => code().files, () => {
+    if (!isWeb()) return;
+    const t = setTimeout(() => rebuild(), isFramework() ? 700 : 500);
+    onCleanup(() => clearTimeout(t));
+  }));
 
   const doRun = () => {
     // The result appears in the output panel, so make sure it is visible.
-    sidePanel.current?.expand();
-    if (isWeb) return rebuild(true);
-    if (isServer) return serverPreview.current?.reload();
-    if (!run.isPending) run.mutate(code);
+    sidePanel?.expand();
+    if (isWeb()) return rebuild(true);
+    if (isServer()) return serverPreview?.reload();
+    if (!running()) void startRun();
   };
 
   // ---- Sharing ----
-  const share = useMutation({
-    mutationFn: shareCode,
-    onSuccess: ({ id, expiresAt: until, deleteToken }) => {
-      rememberLink({ id, language: lang.name, expiresAt: until, token: deleteToken });
+  const [sharing, setSharing] = createSignal(false);
+  const share = async (expiresIn: Expiry) => {
+    setSharing(true);
+    try {
+      const { id, expiresAt: until, deleteToken } = await shareCode({ code: code(), expiresIn });
+      rememberLink({ id, language: lang().name, expiresAt: until, token: deleteToken });
       setShared({ id, expiresAt: until });
-    },
-    onError: e => flash(e.message),
-  });
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSharing(false);
+    }
+  };
 
   // ---- Files and folders ----
-  const existing = (extra: string[] = []) => new Set([...files.map(f => f.name), ...allFolders(files, folders), ...extra]);
+  const existing = (extra: string[] = []) => new Set([...ws.files.map(f => f.name), ...allFolders(ws.files, ws.folders), ...extra]);
 
   const validPath = (path: string, ignore?: string) => {
     if (!PATH.test(path)) return 'Use letters, numbers, dots, dashes or underscores, and "/" between folders (5 levels max).';
@@ -262,7 +290,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
     if (taken.has(path)) return `“${path}” already exists.`;
     for (let p = path; p.includes('/');) {
       p = p.slice(0, p.lastIndexOf('/'));
-      if (files.some(f => f.name === p)) return `“${p}” is a file, so it can't hold other files.`;
+      if (ws.files.some(f => f.name === p)) return `“${p}” is a file, so it can't hold other files.`;
     }
     return null;
   };
@@ -277,18 +305,21 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
   };
 
   const newFile = async (folder: string) => {
-    if (files.length >= MAX_FILES) return flash(`${MAX_FILES} files at most.`);
+    if (ws.files.length >= MAX_FILES) return flash(`${MAX_FILES} files at most.`);
+    const ext = lang().id === 'web' ? '.js' : extOf(lang().file);
     const name = await dialog.prompt({
       title: folder ? `New file in ${folder}` : 'New file',
-      value: freeName(folder, 'file', lang.id === 'web' ? '.js' : extOf(lang.file)),
-      hint: 'Use "/" to put it in a folder, like lib/utils' + (lang.id === 'web' ? '.js' : extOf(lang.file)),
+      value: freeName(folder, 'file', ext),
+      hint: 'Use "/" to put it in a folder, like lib/utils' + ext,
       validate: p => validPath(p),
     });
     if (!name) return;
     const tab = { key: String(nextKey++), name, content: '' };
-    setFiles(fs => [...fs, tab]);
-    setActive(tab.key);
-    setCollapsed(c => new Set([...c].filter(f => !name.startsWith(f + '/'))));
+    batch(() => {
+      setWs('files', fs => [...fs, tab]);
+      setActive(tab.key);
+      setCollapsed(c => new Set([...c].filter(f => !name.startsWith(f + '/'))));
+    });
   };
 
   const newFolder = async (folder: string) => {
@@ -297,7 +328,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
       value: freeName(folder, 'folder', ''),
       validate: p => validPath(p),
     });
-    if (name) setFolders(fs => [...fs, name]);
+    if (name) setWs('folders', fs => [...fs, name]);
   };
 
   const renameFile = async (tab: FileTab) => {
@@ -308,7 +339,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
       confirmLabel: 'Rename',
       validate: p => (p === tab.name ? null : validPath(p, tab.name)),
     });
-    if (name && name !== tab.name) setFiles(fs => fs.map(f => (f.key === tab.key ? { ...f, name } : f)));
+    if (name && name !== tab.name) setWs('files', f => f.key === tab.key, 'name', name);
   };
 
   const renameFolder = async (folder: string) => {
@@ -320,24 +351,28 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
     });
     if (!name || name === folder) return;
     const move = (path: string) => (path === folder || path.startsWith(folder + '/') ? name + path.slice(folder.length) : path);
-    setFiles(fs => fs.map(f => ({ ...f, name: move(f.name) })));
-    setFolders(fs => fs.map(move));
-    setCollapsed(c => new Set([...c].map(move)));
+    batch(() => {
+      setWs('files', {}, 'name', move);
+      setWs('folders', fs => fs.map(move));
+      setCollapsed(c => new Set([...c].map(move)));
+    });
   };
 
   const deleteFile = async (tab: FileTab) => {
     const ok = await dialog.confirm({ title: `Delete ${tab.name}?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true });
     if (!ok) return;
-    const rest = files.filter(f => f.key !== tab.key);
-    setFiles(rest);
-    if (active === tab.key) setActive(rest[0].key);
+    const rest = ws.files.filter(f => f.key !== tab.key);
+    batch(() => {
+      if (active() === tab.key) setActive(rest[0].key);
+      setWs('files', rest);
+    });
   };
 
   const deleteFolder = async (folder: string) => {
     const inside = (p: string) => p === folder || p.startsWith(folder + '/');
-    const rest = files.filter(f => !inside(f.name));
+    const rest = ws.files.filter(f => !inside(f.name));
     if (!rest.length) return flash('Keep at least one file outside this folder.');
-    const count = files.length - rest.length;
+    const count = ws.files.length - rest.length;
     const ok = await dialog.confirm({
       title: `Delete ${folder}?`,
       message: count ? `The ${count} file${count > 1 ? 's' : ''} inside will be deleted too. This cannot be undone.` : 'This folder is empty.',
@@ -345,12 +380,14 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
       danger: true,
     });
     if (!ok) return;
-    setFiles(rest);
-    setFolders(fs => fs.filter(f => !inside(f)));
-    if (!rest.some(f => f.key === active)) setActive(rest[0].key);
+    batch(() => {
+      if (!rest.some(f => f.key === active())) setActive(rest[0].key);
+      setWs('files', rest);
+      setWs('folders', fs => fs.filter(f => !inside(f)));
+    });
   };
 
-  const setEntry = (tab: FileTab) => setFiles(fs => [tab, ...fs.filter(f => f.key !== tab.key)]);
+  const setEntry = (tab: FileTab) => setWs('files', fs => [tab, ...fs.filter(f => f.key !== tab.key)]);
 
   const toggleFolder = (folder: string) => setCollapsed(c => {
     const next = new Set(c);
@@ -358,8 +395,20 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
     return next;
   });
 
-  const updateContent = (content: string) =>
-    setFiles(fs => fs.map(f => (f.key === current.key ? { ...f, content } : f)));
+  const updateContent = (content: string) => {
+    const key = current().key;
+    setWs('files', f => f.key === key, 'content', content);
+  };
+
+  const replaceAll = (imported: Code) => {
+    const tabs = toTabs(imported);
+    batch(() => {
+      setWs({ files: tabs, folders: imported.folders ?? [], stdin: imported.stdin });
+      setActive(tabs[0].key);
+      setCollapsed(new Set<string>());
+      resetRun();
+    });
+  };
 
   const reset = async () => {
     const ok = await dialog.confirm({
@@ -368,19 +417,13 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
       confirmLabel: 'Start over',
       danger: true,
     });
-    if (!ok) return;
-    const tabs = toTabs(starter(lang));
-    setFiles(tabs);
-    setFolders([]);
-    setActive(tabs[0].key);
-    setStdin('');
-    run.reset();
+    if (ok) replaceAll(starter(lang()));
   };
 
   // ---- Import ----
   const chooseImport = (kind: ImportKind) => {
     setImportOpen(false);
-    (kind === 'files' ? fileInput : kind === 'folder' ? folderInput : zipInput).current?.click();
+    (kind === 'files' ? fileInput : kind === 'folder' ? folderInput : zipInput).click();
   };
 
   const addPicked = async (list: FileList | null, kind: 'files' | 'folder') => {
@@ -388,16 +431,18 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
     try {
       const { files: picked, skipped } = await readPicked(list, kind);
       const names = new Set(picked.map(f => f.name));
-      const replaced = files.filter(f => names.has(f.name)).length;
-      const keep = files.filter(f => !names.has(f.name));
+      const replaced = ws.files.filter(f => names.has(f.name)).length;
+      const keep = ws.files.filter(f => !names.has(f.name));
       if (keep.length + picked.length > MAX_FILES) return flash(`A workspace holds ${MAX_FILES} files at most.`);
       const total = [...keep, ...picked].reduce((n, f) => n + f.content.length, 0);
       if (total > MAX_FOLDER_BYTES) return flash(`That would make the workspace bigger than ${formatBytes(MAX_FOLDER_BYTES)}.`);
       if (!picked.length) return setReport({ added: 0, replaced: 0, skipped });
-      const tabs = picked.map(f => ({ key: String(nextKey++), ...f }));
-      setFiles([...keep, ...tabs]);
-      setActive(tabs[0].key);
-      filesPanel.current?.expand();
+      const added = picked.map(f => ({ key: String(nextKey++), ...f }));
+      batch(() => {
+        setWs('files', [...keep, ...added]);
+        setActive(added[0].key);
+      });
+      filesPanel?.expand();
       if (skipped.length) setReport({ added: picked.length, replaced, skipped });
       else flash(`Imported ${picked.length} file${picked.length === 1 ? '' : 's'}${replaced ? `, replaced ${replaced}` : ''}.`);
     } catch (e) {
@@ -410,7 +455,7 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
     if (!file) return;
     try {
       const imported = await readWorkspaceZip(file);
-      if (!languages.some(l => l.id === imported.language && l.installed)) return flash(`This workspace uses “${imported.language}”, which this server doesn't have.`);
+      if (!languages().some(l => l.id === imported.language && l.installed)) return flash(`This workspace uses “${imported.language}”, which this server doesn't have.`);
       const ok = await dialog.confirm({
         title: 'Replace your workspace?',
         message: `Your current files will be replaced by the ${imported.files.length} file${imported.files.length === 1 ? '' : 's'} in ${file.name}.`,
@@ -418,502 +463,428 @@ export function Workspace({ lang, initial, persist, expiresAt }: Props) {
         danger: true,
       });
       if (!ok) return;
-      if (imported.language !== lang.id) {
+      if (imported.language !== lang().id) {
         // A different language is a different editor page: open it with this workspace.
         setPendingWorkspace(imported);
-        navigate({ to: '/editor/$lang', params: { lang: imported.language } });
+        navigate(`/editor/${imported.language}`);
         return;
       }
-      const tabs = toTabs(imported);
-      setFiles(tabs);
-      setFolders(imported.folders ?? []);
-      setActive(tabs[0].key);
-      setStdin(imported.stdin);
-      setCollapsed(new Set());
-      run.reset();
+      replaceAll(imported);
       flash('Workspace imported.');
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not import that workspace.');
     }
   };
 
-  const exportZip = () => downloadWorkspaceZip(code, `runverse-${lang.id}`);
+  const exportZip = () => downloadWorkspaceZip(code(), `runverse-${lang().id}`);
 
   // ---- Keyboard shortcuts ----
-  const keys = useRef({ toggleFiles, toggleSide, toggleTerminal, toggleFocus });
-  keys.current = { toggleFiles, toggleSide, toggleTerminal, toggleFocus };
-  useEffect(() => {
+  onMount(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === '`') { e.preventDefault(); keys.current.toggleTerminal(); return; }
+      if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === '`') { e.preventDefault(); toggleTerminal(); return; }
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       if (document.querySelector('[role="dialog"]')) return; // a dialog has the keyboard
       const act = (fn: () => void) => { e.preventDefault(); fn(); };
       if (e.shiftKey) { if (e.key.toLowerCase() === 'p') act(() => setPalette(true)); return; }
       switch (e.key) {
         case 'p': return act(() => setPalette(true));
-        case 'b': return act(keys.current.toggleFiles);
-        case '\\': return act(keys.current.toggleSide);
-        case '.': return act(keys.current.toggleFocus);
+        case 'b': return act(toggleFiles);
+        case '\\': return act(toggleSide);
+        case '.': return act(toggleFocus);
         case ',': return act(() => setSettingsOpen(true));
       }
     };
     addEventListener('keydown', onKey, true);
-    return () => removeEventListener('keydown', onKey, true);
-  }, []);
+    onCleanup(() => removeEventListener('keydown', onKey, true));
+  });
 
-  const runLabel = run.isPending ? 'Running…' : usesPreview ? 'Reload' : 'Run';
-  const sideLabel = usesPreview ? 'Preview' : 'Output';
+  const runLabel = () => (running() ? 'Running…' : usesPreview() ? 'Reload' : 'Run');
+  const sideLabel = () => (usesPreview() ? 'Preview' : 'Output');
 
-  const commands: PaletteCommand[] = [
-    { id: 'run', label: usesPreview ? 'Reload preview' : 'Run', icon: <Play />, shortcut: `${mod}+Enter`, run: doRun },
-    { id: 'new-file', label: 'New file…', icon: <Files />, run: () => newFile('') },
-    { id: 'new-folder', label: 'New folder…', icon: <Files />, run: () => newFolder('') },
-    { id: 'files', label: 'Toggle file explorer', icon: <Files />, shortcut: `${mod}+B`, run: toggleFiles },
-    { id: 'side', label: `Toggle ${sideLabel.toLowerCase()} panel`, icon: <PanelRight />, shortcut: `${mod}+\\`, run: toggleSide },
-    { id: 'databases', label: 'Databases', icon: <Database />, run: () => setDbOpen(o => !o) },
-    { id: 'terminal', label: 'Toggle terminal', icon: <PanelBottom />, shortcut: 'Ctrl+`', run: toggleTerminal },
-    { id: 'focus', label: focus ? 'Leave focus mode' : 'Focus mode', icon: <Focus />, shortcut: `${mod}+.`, run: toggleFocus },
-    { id: 'theme', label: dark ? 'Light theme' : 'Dark theme', icon: dark ? <Sun /> : <Moon />, run: () => setTheme(dark ? 'light' : 'dark') },
-    { id: 'import', label: 'Import files, a folder or a workspace…', icon: <Download />, run: () => setImportOpen(true) },
-    { id: 'export', label: 'Export workspace as .zip', icon: <Upload />, run: exportZip },
-    ...EXPIRIES.map(x => ({ id: `share-${x.id}`, label: `Share a link for ${x.label}`, icon: <Share2 />, run: () => share.mutate({ code, expiresIn: x.id }) })),
-    { id: 'reset', label: 'Start over from the example', icon: <RotateCcw />, run: reset },
+  const commands = (): PaletteCommand[] => [
+    { id: 'run', label: usesPreview() ? 'Reload preview' : 'Run', icon: <PlayIcon />, shortcut: `${mod}+Enter`, run: doRun },
+    { id: 'new-file', label: 'New file…', icon: <FilesIcon />, run: () => void newFile('') },
+    { id: 'new-folder', label: 'New folder…', icon: <FilesIcon />, run: () => void newFolder('') },
+    { id: 'files', label: 'Toggle file explorer', icon: <FilesIcon />, shortcut: `${mod}+B`, run: toggleFiles },
+    { id: 'side', label: `Toggle ${sideLabel().toLowerCase()} panel`, icon: <PanelRightIcon />, shortcut: `${mod}+\\`, run: toggleSide },
+    { id: 'databases', label: 'Databases', icon: <DatabaseIcon />, run: () => setDbOpen(o => !o) },
+    { id: 'terminal', label: 'Toggle terminal', icon: <PanelBottomIcon />, shortcut: 'Ctrl+`', run: toggleTerminal },
+    { id: 'focus', label: focus() ? 'Leave focus mode' : 'Focus mode', icon: <FocusIcon />, shortcut: `${mod}+.`, run: toggleFocus },
+    { id: 'theme', label: isDark() ? 'Light theme' : 'Dark theme', icon: isDark() ? <SunIcon /> : <MoonIcon />, run: () => setTheme(isDark() ? 'light' : 'dark') },
+    { id: 'import', label: 'Import files, a folder or a workspace…', icon: <DownloadIcon />, run: () => setImportOpen(true) },
+    { id: 'export', label: 'Export workspace as .zip', icon: <UploadIcon />, run: exportZip },
+    ...EXPIRIES.map(x => ({ id: `share-${x.id}`, label: `Share a link for ${x.label}`, icon: <Share2Icon />, run: () => void share(x.id) })),
+    { id: 'reset', label: 'Start over from the example', icon: <RotateCcwIcon />, run: () => void reset() },
     { id: 'settings', label: 'Settings', icon: <SettingsIcon />, shortcut: `${mod}+,`, run: () => setSettingsOpen(true) },
-    { id: 'my-projects', label: 'My projects', icon: <FolderGit2 />, run: () => navigate({ to: '/editor', hash: 'projects' }) },
-    { id: 'import-project', label: 'Import a project (link and recovery key)…', icon: <FolderInput />, run: () => navigate({ to: '/editor', hash: 'import' }) },
+    { id: 'my-projects', label: 'My projects', icon: <FolderGit2Icon />, run: () => navigate('/editor#projects') },
+    { id: 'import-project', label: 'Import a project (link and recovery key)…', icon: <FolderInputIcon />, run: () => navigate('/editor#import') },
   ];
 
-  const explorer = (
+  // Rendered in the files panel on a computer and in a drawer on a phone (never both at once).
+  const explorer = () => (
     <Explorer
-      title={lang.name} files={files} folders={folders} activeKey={current.key} collapsed={collapsed}
+      title={lang().name} files={ws.files} folders={ws.folders} activeKey={current().key} collapsed={collapsed()}
       onOpen={openFile} onToggle={toggleFolder}
-      onCollapseAll={() => setCollapsed(new Set(allFolders(files, folders)))}
-      onNewFile={newFile} onNewFolder={newFolder}
-      onRenameFile={renameFile} onRenameFolder={renameFolder}
-      onDeleteFile={deleteFile} onDeleteFolder={deleteFolder}
+      onCollapseAll={() => setCollapsed(new Set(allFolders(ws.files, ws.folders)))}
+      onNewFile={f => void newFile(f)} onNewFolder={f => void newFolder(f)}
+      onRenameFile={f => void renameFile(f)} onRenameFolder={f => void renameFolder(f)}
+      onDeleteFile={f => void deleteFile(f)} onDeleteFolder={f => void deleteFolder(f)}
       onSetEntry={setEntry}
     />
   );
 
-  const editor = (
-    <section className="bg-background flex h-full min-h-0 flex-col" aria-label="Code">
-      <EditorTabs files={files} openKeys={openKeys} activeKey={current.key} onSelect={setActive} onClose={closeTab} onNew={() => newFile('')} />
-      <Breadcrumbs path={current.name} />
-      <div className="min-h-0 flex-1">
-        <CodeEditor
-          fileKey={current.key} value={current.content} mode={modeFor(lang, current.name)} onChange={updateContent} onRun={doRun}
-          fontSize={prefs.fontSize} wrap={prefs.wrap} onCursor={setCursor}
+  const center = () => (
+    <PanelGroup orientation="vertical" storageKey="rv-center" defaultLayout={{ editor: 100, terminal: 0 }} ref={centerGroup}>
+      <Panel id="editor" minSize={0}>
+        <section class="ws-editor" aria-label="Code">
+          <EditorTabs
+            files={ws.files} openKeys={tabs()} activeKey={current().key}
+            onSelect={setActive} onClose={closeTab} onNew={() => void newFile('')}
+          />
+          <Breadcrumbs path={current().name} />
+          <div class="ws-editor-code">
+            <CodeEditor
+              fileKey={current().key} value={current().content} mode={modeFor(lang(), current().name)}
+              onChange={updateContent} onRun={doRun}
+              fontSize={editorPrefs().fontSize} wrap={editorPrefs().wrap} onCursor={setCursor}
+            />
+          </div>
+        </section>
+      </Panel>
+      <ResizeHandle class={cx(!termOpen() && 'is-hidden')} />
+      <Panel
+        id="terminal" ref={termPanel} collapsible collapsedSize={0} minSize={100}
+        onResize={s => { setTermOpen(s.inPixels > 0); if (termMax() && s.asPercentage < 95) setTermMax(false); }}
+      >
+        <Terminal
+          visible={termOpen()} maximized={termMax()} onMaximize={maximizeTerminal} onClose={() => termPanel?.collapse()}
+          files={code().files} folders={ws.folders}
+          available={isServer() ? lang().installed : languages().some(l => l.id === 'bash' && l.installed)}
+          framework={isServer() ? { id: lang().id, hint: TERMINAL_HINTS[lang().id] ?? '' } : undefined}
+          runTick={runTick()}
         />
-      </div>
-    </section>
-  );
-
-  const terminal = (
-    <Terminal
-      visible={termOpen} maximized={termMax} onMaximize={maximizeTerminal} onClose={() => termPanel.current?.collapse()}
-      files={code.files} folders={folders}
-      available={isServer ? lang.installed : languages.some(l => l.id === 'bash' && l.installed)}
-      framework={isServer ? { id: lang.id, hint: TERMINAL_HINTS[lang.id] ?? '' } : undefined}
-      runTick={run.submittedAt + (run.isPending ? 1 : 0)}
-    />
-  );
-
-  const center = (
-    <ResizablePanelGroup
-      orientation="vertical" id="rv-center" groupRef={centerGroup}
-      defaultLayout={centerLayout.defaultLayout ?? { editor: 100, terminal: 0 }} onLayoutChanged={centerLayout.onLayoutChanged}
-    >
-      <ResizablePanel id="editor" minSize={0}>{editor}</ResizablePanel>
-      <ResizableHandle className={cn(!termOpen && 'pointer-events-none opacity-0')} />
-      <ResizablePanel
-        id="terminal" panelRef={termPanel} collapsible collapsedSize={0} minSize={100}
-        onResize={s => { setTermOpen(s.inPixels > 0); if (termMax && s.asPercentage < 95) setTermMax(false); }}
-      >{terminal}</ResizablePanel>
-    </ResizablePanelGroup>
+      </Panel>
+    </PanelGroup>
   );
 
   // ---- Output side: preview + console, or input + output. ----
-  const sectionHead = (label: string, extra?: ReactNode, onToggle?: () => void, open?: boolean) => (
-    <div className="flex h-8 shrink-0 items-center gap-1 border-b px-3">
-      {onToggle ? (
-        <button type="button" onClick={onToggle} aria-expanded={open} className="lp-label hover:text-foreground -ml-1 flex items-center gap-1 rounded-sm px-1 transition-colors">
-          <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />{label}
+  const SectionHead = (head: { label: string; extra?: JSX.Element; onToggle?: () => void; open?: boolean }) => (
+    <div class="ws-section-head">
+      <Show when={head.onToggle} fallback={<span class="lp-label">{head.label}</span>}>
+        <button type="button" class="lp-label ws-section-toggle" aria-expanded={head.open} onClick={() => head.onToggle?.()}>
+          <ChevronRightIcon class={cx('ws-chevron', head.open && 'is-open')} />{head.label}
         </button>
-      ) : (
-        <span className="lp-label">{label}</span>
-      )}
-      <span className="flex-1" />
-      {extra}
+      </Show>
+      <span class="ws-grow" />
+      {head.extra}
     </div>
   );
 
-  const consoleLines = (
-    <pre className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[12.5px] leading-[1.55] break-words whitespace-pre-wrap">
-      {logs.length
-        ? logs.map((l, i) => <span key={i} className={l.level === 'error' ? 'text-destructive' : l.level === 'warn' ? 'text-warn' : l.level === 'info' ? 'text-muted-foreground' : ''}>{l.text}{'\n'}</span>)
-        : <span className="text-muted-foreground">{isServer ? 'Requests, and what your app prints, show up here.' : 'console.log() output shows up here.'}</span>}
-    </pre>
-  );
+  const addLog = (keep: number) => (line: LogLine) => setLogs(l => [...l.slice(-keep), line]);
 
-  const side = usesPreview ? (
-    <ResizablePanelGroup orientation="vertical" id="rv-preview">
-      <ResizablePanel id="preview" minSize={80}>
-        <div className="flex h-full min-h-0 flex-col">
-          {sectionHead('Preview', isServer
-            ? <span className="text-helper truncate text-xs">runs your app for each page</span>
-            : <PanelAction label={`Reload (${mod}+Enter)`} onClick={doRun}><RotateCcw /></PanelAction>)}
-          <div className="min-h-0 flex-1 bg-white">
-            {isServer
-              ? <ServerPreview ref={serverPreview} code={code} onLog={line => setLogs(l => [...l.slice(-299), line])} />
-              : <WebPreview doc={webDoc} version={webVersion} onLog={line => setLogs(l => [...l.slice(-199), line])} />}
+  const previewSide = () => (
+    <PanelGroup orientation="vertical">
+      <Panel id="preview" minSize={80}>
+        <div class="ws-column">
+          <SectionHead
+            label="Preview"
+            extra={isServer()
+              ? <span class="helper truncate ws-note">runs your app for each page</span>
+              : <PanelAction label={`Reload (${mod}+Enter)`} onClick={doRun}><RotateCcwIcon /></PanelAction>}
+          />
+          <div class="ws-preview">
+            <Show
+              when={isServer()}
+              fallback={<WebPreview doc={webDoc()} version={webVersion()} onLog={addLog(199)} />}
+            >
+              <ServerPreview ref={serverPreview} code={code()} onLog={addLog(299)} />
+            </Show>
           </div>
         </div>
-      </ResizablePanel>
-      <ResizableHandle />
-      <ResizablePanel id="console" defaultSize={150} minSize={28} collapsible collapsedSize={28}>
-        <div className="flex h-full min-h-0 flex-col">
-          {sectionHead('Console', logs.length > 0 && <button type="button" className="text-link hover:bg-layer-hover rounded-sm px-1.5 text-xs transition-colors" onClick={() => setLogs([])}>Clear</button>)}
-          {consoleLines}
+      </Panel>
+      <ResizeHandle />
+      <Panel id="console" defaultSize={150} minSize={28} collapsible collapsedSize={28}>
+        <div class="ws-column">
+          <SectionHead
+            label="Console"
+            extra={<Show when={logs().length > 0}><button type="button" class="ws-clear" onClick={() => setLogs([])}>Clear</button></Show>}
+          />
+          <pre class="ws-console">
+            <Show
+              when={logs().length}
+              fallback={<span class="muted">{isServer() ? 'Requests, and what your app prints, show up here.' : 'console.log() output shows up here.'}</span>}
+            >
+              <For each={logs()}>{l => <span class={`ws-log is-${l.level}`}>{l.text}{'\n'}</span>}</For>
+            </Show>
+          </pre>
         </div>
-      </ResizablePanel>
-    </ResizablePanelGroup>
-  ) : (
-    <ResizablePanelGroup orientation="vertical" id="rv-io">
-      <ResizablePanel
-        id="stdin" panelRef={inputPanel} minSize={80} collapsible collapsedSize={28}
-        defaultSize={stdinOpen ? 140 : 28} onResize={s => setStdinOpen(s.inPixels > 30)}
-      >
-        <div className="flex h-full min-h-0 flex-col">
-          {sectionHead('Input', !stdinOpen && stdin ? <span className="text-helper text-xs">has text</span> : <span className="text-helper text-xs">stdin</span>, () => toggle(inputPanel), stdinOpen)}
-          {stdinOpen && (
-            <Textarea
-              value={stdin} onChange={e => setStdin(e.target.value)} spellCheck={false}
-              placeholder="Text your program reads from standard input"
-              className="min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-3 py-2 font-mono text-[12.5px] shadow-none focus-visible:ring-0 dark:bg-transparent"
-            />
-          )}
-        </div>
-      </ResizablePanel>
-      <ResizableHandle />
-      <ResizablePanel id="output" minSize={80}>
-        <div className="flex h-full min-h-0 flex-col" aria-live="polite">
-          {sectionHead('Output', run.data && !run.isPending && <span className="text-helper text-xs tabular-nums">{run.data.durationMs} ms</span>)}
-          <Output pending={run.isPending} error={run.error?.message} result={run.data} />
-        </div>
-      </ResizablePanel>
-    </ResizablePanelGroup>
+      </Panel>
+    </PanelGroup>
   );
 
-  const sideBox = <aside className="bg-chrome flex h-full min-h-0 flex-col" aria-label={usesPreview ? 'Preview and console' : 'Input and output'}>{side}</aside>;
+  const ioSide = () => (
+    <PanelGroup orientation="vertical">
+      <Panel
+        id="stdin" ref={inputPanel} minSize={80} collapsible collapsedSize={28}
+        defaultSize={stdinOpen() ? 140 : 28} onResize={s => setStdinOpen(s.inPixels > 30)}
+      >
+        <div class="ws-column">
+          <SectionHead
+            label="Input" onToggle={() => toggle(inputPanel)} open={stdinOpen()}
+            extra={<span class="helper ws-note">{!stdinOpen() && ws.stdin ? 'has text' : 'stdin'}</span>}
+          />
+          <Show when={stdinOpen()}>
+            <textarea
+              class="ws-stdin" value={ws.stdin} onInput={e => setWs('stdin', e.currentTarget.value)} spellcheck={false}
+              placeholder="Text your program reads from standard input"
+            />
+          </Show>
+        </div>
+      </Panel>
+      <ResizeHandle />
+      <Panel id="output" minSize={80}>
+        <div class="ws-column" aria-live="polite">
+          <SectionHead
+            label="Output"
+            extra={<Show when={!running() && result()}>{r => <span class="helper ws-note ws-tabular">{r().durationMs} ms</span>}</Show>}
+          />
+          <Output pending={running()} error={runError()} result={result()} />
+        </div>
+      </Panel>
+    </PanelGroup>
+  );
 
-  // Apply the remembered explorer choice once the panels exist (saved sizes may come from another project).
-  useEffect(() => {
-    if (filesWanted.current) filesPanel.current?.expand(); else filesPanel.current?.collapse();
-  }, [mobile]);
+  const side = () => (
+    <aside class="ws-side" aria-label={usesPreview() ? 'Preview and console' : 'Input and output'}>
+      <Show when={usesPreview()} fallback={ioSide()}>{previewSide()}</Show>
+    </aside>
+  );
+
+  const layoutItems = () => [
+    { icon: 'left' as const, label: `Explorer (${mod}+B)`, open: filesOpen(), onToggle: () => { setDbOpen(false); toggleFiles(); } },
+    { icon: 'bottom' as const, label: 'Terminal (Ctrl+`)', open: termOpen(), onToggle: () => { setDbOpen(false); toggleTerminal(); } },
+    { icon: 'right' as const, label: `${sideLabel()} (${mod}+\\)`, open: sideOpen(), onToggle: () => { setDbOpen(false); toggleSide(); } },
+  ];
 
   return (
-    <div className="bg-background flex h-svh flex-col">
-      {!focus && (
-        <header className="bg-background flex h-11 shrink-0 items-center gap-1 border-b pr-2 pl-3">
-          <a href="/" className="hover:bg-layer-hover mr-1 flex h-8 items-center gap-2 rounded-md px-1.5 transition-colors" aria-label="Runverse home">
-            <Logo className="size-5" />
-            <span className="hidden text-(length:--fs-md) font-semibold sm:inline">runverse</span>
+    <div class="ws">
+      <Show when={!focus()}>
+        <header class="ws-header">
+          <a href="/" class="ws-home" aria-label="Runverse home">
+            <Logo class="ws-logo" />
+            <span class="ws-home-name">runverse</span>
           </a>
-          <LanguagePicker current={lang} languages={languages} onPick={id => navigate({ to: '/editor/$lang', params: { lang: id } })} />
-          {expiresAt && <span className="text-helper hidden truncate text-xs lg:inline">Shared link, works until {formatDate(expiresAt)}</span>}
+          <LanguagePicker current={lang()} languages={languages()} onPick={id => navigate(`/editor/${id}`)} />
+          <Show when={props.expiresAt}>{at => <span class="ws-expiry helper truncate">Shared link, works until {formatDate(at())}</span>}</Show>
 
           {/* The command centre, like VS Code: one click to find a file or a command. */}
-          <button
-            type="button" onClick={() => setPalette(true)}
-            className="bg-layer hover:border-border-strong text-muted-foreground mx-auto hidden h-9 w-[min(26rem,40vw)] cursor-text items-center gap-2 rounded-(--r) border pr-1.5 pl-3 text-(length:--fs-base) transition-colors md:flex"
-          >
-            <Search className="size-4 shrink-0" />
-            <span className="truncate">Search files and commands</span>
-            <Kbd className="ml-auto h-5 text-[10px]">{mod} P</Kbd>
+          <button type="button" class="ws-search" onClick={() => setPalette(true)}>
+            <SearchIcon />
+            <span class="truncate">Search files and commands</span>
+            <kbd class="kbd ws-search-kbd">{mod} P</kbd>
           </button>
-          <span className="flex-1 md:hidden" />
-          <AccountBadge className="mr-1" />
+          <span class="ws-header-gap" />
+          <AccountBadge class="ws-account" />
 
-          <div className="hidden items-center md:flex">
-            <TitleAction label="Start over from the example" onClick={reset}><RotateCcw /></TitleAction>
-            <TitleAction label="Import" onClick={() => setImportOpen(true)}><Download /></TitleAction>
-            <TitleAction label="Export workspace as .zip" onClick={exportZip}><Upload /></TitleAction>
-            <ShareMenu pending={share.isPending} onShare={id => share.mutate({ code, expiresIn: id })} />
-            <span className="bg-border mx-1.5 h-5 w-px" />
-            <LayoutToggles items={[
-              { icon: 'left', label: `Explorer (${mod}+B)`, open: filesOpen, onToggle: () => { setDbOpen(false); toggleFiles(); } },
-              { icon: 'bottom', label: 'Terminal (Ctrl+`)', open: termOpen, onToggle: () => { setDbOpen(false); toggleTerminal(); } },
-              { icon: 'right', label: `${sideLabel} (${mod}+\\)`, open: sideOpen, onToggle: () => { setDbOpen(false); toggleSide(); } },
-            ]} />
+          <div class="ws-header-actions">
+            <TitleAction label="Start over from the example" onClick={() => void reset()}><RotateCcwIcon /></TitleAction>
+            <TitleAction label="Import" onClick={() => setImportOpen(true)}><DownloadIcon /></TitleAction>
+            <TitleAction label="Export workspace as .zip" onClick={exportZip}><UploadIcon /></TitleAction>
+            <ShareMenu pending={sharing()} onShare={id => void share(id)} />
+            <span class="ws-divider" />
+            <LayoutToggles items={layoutItems()} />
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="md:hidden rounded-full size-10 text-foreground hover:bg-layer-hover transition-[background-color] duration-(--fast) [&_svg]:size-5" aria-label="More"><Ellipsis /></Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem onSelect={() => setImportOpen(true)}><Download />Import…</DropdownMenuItem>
-              <DropdownMenuItem onSelect={exportZip}><Upload />Export as .zip</DropdownMenuItem>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger><Share2 />Share a link</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  {EXPIRIES.map(x => <DropdownMenuItem key={x.id} onSelect={() => share.mutate({ code, expiresIn: x.id })}>{x.label}</DropdownMenuItem>)}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-              <DropdownMenuItem onSelect={reset}><RotateCcw />Start over</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setSettingsOpen(true)}><SettingsIcon />Settings</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button size="sm" className="ml-1.5 h-8 gap-1.5 px-3.5 font-semibold" onClick={doRun} disabled={run.isPending} title={`${runLabel} (${mod}+Enter)`}>
-            {run.isPending ? <Loader2 className="animate-spin" /> : usesPreview ? <RotateCcw /> : <Play className="fill-current" />}
-            {runLabel}
+          <Menu placement="bottom-end">
+            <MenuTrigger class="title-action ws-more" aria-label="More"><EllipsisIcon /></MenuTrigger>
+            <MenuContent class="ws-more-menu">
+              <MenuItem onSelect={() => setImportOpen(true)}><DownloadIcon />Import…</MenuItem>
+              <MenuItem onSelect={exportZip}><UploadIcon />Export as .zip</MenuItem>
+              <MenuSub label={<><Share2Icon />Share a link</>}>
+                <For each={EXPIRIES}>{x => <MenuItem onSelect={() => void share(x.id)}>{x.label}</MenuItem>}</For>
+              </MenuSub>
+              <MenuItem onSelect={() => void reset()}><RotateCcwIcon />Start over</MenuItem>
+              <MenuSeparator />
+              <MenuItem onSelect={() => setSettingsOpen(true)}><SettingsIcon />Settings</MenuItem>
+            </MenuContent>
+          </Menu>
+          <Button size="sm" class="ws-run" onClick={doRun} disabled={running()} title={`${runLabel()} (${mod}+Enter)`}>
+            <Show when={!running()} fallback={<Loader2Icon class="spin" />}>
+              <Show when={usesPreview()} fallback={<PlayIcon class="ws-run-play" />}><RotateCcwIcon /></Show>
+            </Show>
+            {runLabel()}
           </Button>
         </header>
-      )}
+      </Show>
 
-      <div className="flex min-h-0 flex-1">
-        {!focus && !mobile && (
-          <nav className="bg-background flex w-12 shrink-0 flex-col items-stretch border-r" aria-label="Views">
-            <ActivityButton label={dbOpen ? 'Code' : `Code: show or hide the explorer (${mod}+B)`} active={!dbOpen} onClick={() => (dbOpen ? setDbOpen(false) : toggleFiles())}><Code2 /></ActivityButton>
-            <ActivityButton label={`Go to file (${mod}+P)`} onClick={() => { setDbOpen(false); setPalette(true); }}><Search /></ActivityButton>
-            <ActivityButton label="Databases" active={dbOpen} onClick={() => setDbOpen(true)}><Database /></ActivityButton>
-            <ActivityButton label="Start page: languages and projects" onClick={() => navigate({ to: '/editor' })}><LayoutGrid /></ActivityButton>
-            <span className="flex-1" />
-            <ActivityButton label={dark ? 'Light theme' : 'Dark theme'} onClick={() => setTheme(dark ? 'light' : 'dark')}>{dark ? <Sun /> : <Moon />}</ActivityButton>
+      <div class="ws-body">
+        <Show when={!focus() && !isMobile()}>
+          <nav class="ws-activity" aria-label="Views">
+            <ActivityButton
+              label={dbOpen() ? 'Code' : `Code: show or hide the explorer (${mod}+B)`} active={!dbOpen()}
+              onClick={() => (dbOpen() ? setDbOpen(false) : toggleFiles())}
+            ><Code2Icon /></ActivityButton>
+            <ActivityButton label={`Go to file (${mod}+P)`} onClick={() => { setDbOpen(false); setPalette(true); }}><SearchIcon /></ActivityButton>
+            <ActivityButton label="Databases" active={dbOpen()} onClick={() => setDbOpen(true)}><DatabaseIcon /></ActivityButton>
+            <ActivityButton label="Start page: languages and projects" onClick={() => navigate('/editor')}><LayoutGridIcon /></ActivityButton>
+            <span class="ws-grow" />
+            <ActivityButton label={isDark() ? 'Light theme' : 'Dark theme'} onClick={() => setTheme(isDark() ? 'light' : 'dark')}>
+              <Show when={isDark()} fallback={<MoonIcon />}><SunIcon /></Show>
+            </ActivityButton>
             <ActivityButton label={`Settings (${mod}+,)`} onClick={() => setSettingsOpen(true)}><SettingsIcon /></ActivityButton>
           </nav>
-        )}
+        </Show>
 
-        <div className="relative flex min-w-0 flex-1">
-        <ResizablePanelGroup
-          key={mainId} orientation={mobile ? 'vertical' : 'horizontal'} id={mainId}
-          defaultLayout={mainLayout.defaultLayout} onLayoutChanged={mainLayout.onLayoutChanged}
-          className="min-w-0"
-        >
-          {!mobile && (
-            <>
-              <ResizablePanel
-                id="files" panelRef={filesPanel} collapsible collapsedSize={0} minSize={150} maxSize={520} defaultSize={filesOpen ? 230 : 0}
-                onResize={s => setFilesOpen(s.inPixels > 0)}
-              >{explorer}</ResizablePanel>
-              <ResizableHandle className={cn(!filesOpen && 'pointer-events-none opacity-0')} />
-            </>
-          )}
-          <ResizablePanel id="center" minSize={mobile ? 160 : 280}>{center}</ResizablePanel>
-          <ResizableHandle className={cn(!sideOpen && 'pointer-events-none opacity-0')} />
-          <ResizablePanel
-            id="side" panelRef={sidePanel} collapsible collapsedSize={0} minSize={mobile ? 120 : 240} defaultSize={mobile ? '40%' : 420}
-            onResize={s => setSideOpen(s.inPixels > 0)}
-          >{sideBox}</ResizablePanel>
-        </ResizablePanelGroup>
-        {dbOpen && (
-          <div className="absolute inset-0 z-10">
+        <div class="ws-main">
+          {/* Desktop and phone layouts are different panel groups, each remembered on its own. */}
+          <Show when={mainId()} keyed>{id => (
+            <PanelGroup
+              orientation={id === 'rv-main-phone' ? 'vertical' : 'horizontal'} storageKey={id}
+              onLayoutChange={once(applyFilesWanted)}
+            >
+              <Show when={id !== 'rv-main-phone'}>
+                <Panel
+                  id="files" ref={filesPanel} collapsible collapsedSize={0} minSize={150} maxSize={520} defaultSize={filesOpen() ? 230 : 0}
+                  onResize={s => setFilesOpen(s.inPixels > 0)}
+                >{explorer()}</Panel>
+                <ResizeHandle class={cx(!filesOpen() && 'is-hidden')} />
+              </Show>
+              <Panel id="center" minSize={id === 'rv-main-phone' ? 160 : 280}>{center()}</Panel>
+              <ResizeHandle class={cx(!sideOpen() && 'is-hidden')} />
+              <Panel
+                id="side" ref={sidePanel} collapsible collapsedSize={0}
+                minSize={id === 'rv-main-phone' ? 120 : 240} defaultSize={id === 'rv-main-phone' ? '40%' : 420}
+                onResize={s => setSideOpen(s.inPixels > 0)}
+              >{side()}</Panel>
+            </PanelGroup>
+          )}</Show>
+          <Show when={dbOpen()}>
             {/* Databases run next to a project's workspace; a snippet has none. */}
-            <div className="bg-chrome grid h-full content-center justify-items-center gap-3 p-6 text-center">
-              <p className="text-(length:--fs-md) font-semibold">Databases come with projects</p>
-              <p className="text-muted-foreground max-w-md text-sm">Create a project (Laravel, Django, Express…) from the start page: it gets its own MariaDB, PostgreSQL, MongoDB, Redis or SQLite, a terminal and a live preview.</p>
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => navigate({ to: '/editor' })}>Create a project</Button>
+            <div class="ws-db">
+              <p class="ws-db-title">Databases come with projects</p>
+              <p class="muted ws-db-text">Create a project (Laravel, Django, Express…) from the start page: it gets its own MariaDB, PostgreSQL, MongoDB, Redis or SQLite, a terminal and a live preview.</p>
+              <div class="ws-db-actions">
+                <Button size="sm" onClick={() => navigate('/editor')}>Create a project</Button>
                 <Button size="sm" variant="outline" onClick={() => setDbOpen(false)}>Close</Button>
               </div>
             </div>
-          </div>
-        )}
+          </Show>
         </div>
       </div>
 
-      <footer className="bg-layer text-muted-foreground flex h-7 shrink-0 items-center gap-1 border-t px-2 text-xs">
-        {(mobile || focus) && (
-          <>
-            <StatusButton label="Files" onClick={toggleFiles} active={mobile ? mobileFiles : filesOpen}><Files /></StatusButton>
-            <StatusButton label={sideLabel} onClick={toggleSide} active={sideOpen}><PanelRight /></StatusButton>
-            <StatusButton label="Terminal" onClick={toggleTerminal} active={termOpen}><PanelBottom /></StatusButton>
-          </>
-        )}
-        {focus && (
-          <StatusButton label={runLabel} onClick={doRun} disabled={run.isPending}><Play /></StatusButton>
-        )}
-        <RunStatus pending={run.isPending} error={!!run.error} result={run.data} preview={usesPreview} />
-        <span className="flex-1" />
+      <footer class="ws-status">
+        <Show when={isMobile() || focus()}>
+          <StatusButton label="Files" onClick={toggleFiles} active={isMobile() ? mobileFiles() : filesOpen()}><FilesIcon /></StatusButton>
+          <StatusButton label={sideLabel()} onClick={toggleSide} active={sideOpen()}><PanelRightIcon /></StatusButton>
+          <StatusButton label="Terminal" onClick={toggleTerminal} active={termOpen()}><PanelBottomIcon /></StatusButton>
+        </Show>
+        <Show when={focus()}>
+          <StatusButton label={runLabel()} onClick={doRun} disabled={running()}><PlayIcon /></StatusButton>
+        </Show>
+        <RunStatus pending={running()} error={!!runError()} result={result()} preview={usesPreview()} />
+        <span class="ws-grow" />
         <GitHubLink />
-        <span className="px-1.5 tabular-nums" aria-label="Cursor position">Ln {cursor.line}, Col {cursor.col}</span>
-        <span className="hidden px-1.5 sm:inline">{files.length} file{files.length === 1 ? '' : 's'}</span>
-        <span className="px-1.5">{lang.name}{lang.version ? ` ${lang.version}` : ''}</span>
-        <StatusButton label={focus ? 'Leave focus mode' : 'Focus mode'} onClick={toggleFocus} active={focus}><Focus /></StatusButton>
+        <span class="ws-status-item ws-tabular" aria-label="Cursor position">Ln {cursor().line}, Col {cursor().col}</span>
+        <span class="ws-status-item ws-status-wide">{ws.files.length} file{ws.files.length === 1 ? '' : 's'}</span>
+        <span class="ws-status-item">{lang().name}{lang().version ? ` ${lang().version}` : ''}</span>
+        <StatusButton label={focus() ? 'Leave focus mode' : 'Focus mode'} onClick={toggleFocus} active={focus()}><FocusIcon /></StatusButton>
       </footer>
 
-      {mobile && (
-        <Sheet open={mobileFiles} onOpenChange={setMobileFiles}>
-          <SheetContent side="left" className="w-72 gap-0 p-0" onOpenAutoFocus={e => e.preventDefault()}>
-            <SheetTitle className="sr-only">Files</SheetTitle>
-            <SheetDescription className="sr-only">The files in this workspace.</SheetDescription>
-            {explorer}
-          </SheetContent>
-        </Sheet>
-      )}
+      <Show when={isMobile()}>
+        <Drawer open={mobileFiles()} onOpenChange={setMobileFiles} side="left" title="Files" autoFocus={false} class="ws-drawer">
+          {explorer()}
+        </Drawer>
+      </Show>
 
-      <input ref={fileInput} type="file" multiple hidden onChange={e => { addPicked(e.target.files, 'files'); e.target.value = ''; }} />
-      <input ref={folderInput} type="file" hidden {...{ webkitdirectory: '', directory: '' }} onChange={e => { addPicked(e.target.files, 'folder'); e.target.value = ''; }} />
-      <input ref={zipInput} type="file" accept=".zip,application/zip" hidden onChange={e => { importWorkspace(e.target.files); e.target.value = ''; }} />
-      {palette && <CommandPalette files={files} activeKey={current.key} commands={commands} onPick={openFile} onClose={() => setPalette(false)} />}
-      {importOpen && <ImportDialog onChoose={chooseImport} onClose={() => setImportOpen(false)} />}
-      {report && <ImportReportDialog report={report} onClose={() => setReport(null)} />}
-      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} onError={flash} />}
-      {shared && <ShareDialog id={shared.id} expiresAt={shared.expiresAt} onClose={() => setShared(null)} />}
-      {dialog.element}
+      <input ref={fileInput} type="file" multiple hidden onChange={e => { void addPicked(e.currentTarget.files, 'files'); e.currentTarget.value = ''; }} />
+      <input
+        ref={el => { folderInput = el; el.setAttribute('webkitdirectory', ''); el.setAttribute('directory', ''); }}
+        type="file" hidden onChange={e => { void addPicked(e.currentTarget.files, 'folder'); e.currentTarget.value = ''; }}
+      />
+      <input ref={zipInput} type="file" accept=".zip,application/zip" hidden onChange={e => { void importWorkspace(e.currentTarget.files); e.currentTarget.value = ''; }} />
+      <Show when={palette()}>
+        <CommandPalette files={ws.files} activeKey={current().key} commands={commands()} onPick={openFile} onClose={() => setPalette(false)} />
+      </Show>
+      <Show when={importOpen()}><ImportDialog onChoose={chooseImport} onClose={() => setImportOpen(false)} /></Show>
+      <Show when={report()}>{r => <ImportReportDialog report={r()} onClose={() => setReport(null)} />}</Show>
+      <Show when={settingsOpen()}><SettingsDialog onClose={() => setSettingsOpen(false)} onError={flash} /></Show>
+      <Show when={shared()}>{s => <ShareDialog id={s().id} expiresAt={s().expiresAt} onClose={() => setShared(null)} />}</Show>
+      {dialog.view}
     </div>
   );
 }
 
-export function TitleAction({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="rounded-full size-10 text-foreground hover:bg-layer-hover transition-[background-color] duration-(--fast) [&_svg]:size-5" aria-label={label} onClick={onClick}>{children}</Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" className="text-xs">{label}</TooltipContent>
-    </Tooltip>
-  );
-}
+/** Calls `fn` the first time only. */
+const once = (fn: () => void) => {
+  let done = false;
+  return () => { if (!done) { done = true; fn(); } };
+};
 
-/** Show or hide the explorer, the terminal and the side panel, like the layout buttons of VS Code's title bar. */
-export function LayoutToggles({ items }: { items: { label: string; open: boolean; onToggle: () => void; icon: 'left' | 'bottom' | 'right' }[] }) {
-  const icons = {
-    left: [PanelLeft, PanelLeftDashed], bottom: [PanelBottom, PanelBottomDashed], right: [PanelRight, PanelRightDashed],
-  } as const;
+function ShareMenu(props: { pending: boolean; onShare: (id: Expiry) => void }) {
   return (
-    <div className="flex items-center" role="group" aria-label="Layout">
-      {items.map(it => {
-        const Icon = icons[it.icon][it.open ? 0 : 1];
-        return (
-          <Tooltip key={it.icon}>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost" size="icon-sm" aria-label={it.label} aria-pressed={it.open} onClick={it.onToggle}
-                className={cn('size-8 rounded-md hover:bg-layer-hover [&_svg]:size-4', it.open ? 'text-foreground' : 'text-muted-foreground')}
-              ><Icon /></Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="text-xs">{it.label}</TooltipContent>
-          </Tooltip>
-        );
-      })}
-    </div>
-  );
-}
-
-function ShareMenu({ pending, onShare }: { pending: boolean; onShare: (id: Expiry) => void }) {
-  return (
-    <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="rounded-full size-10 text-foreground hover:bg-layer-hover transition-[background-color] duration-(--fast) [&_svg]:size-5" aria-label="Share" disabled={pending}>
-              {pending ? <Loader2 className="animate-spin" /> : <Share2 />}
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" className="text-xs">Share a link</TooltipContent>
+    <Menu placement="bottom-end">
+      <Tooltip content="Share a link" side="bottom">
+        <MenuTrigger class="title-action" aria-label="Share" disabled={props.pending}>
+          <Show when={props.pending} fallback={<Share2Icon />}><Loader2Icon class="spin" /></Show>
+        </MenuTrigger>
       </Tooltip>
-      <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuLabel className="text-helper text-xs font-normal">Link stays available for</DropdownMenuLabel>
-        {EXPIRIES.map(x => <DropdownMenuItem key={x.id} className="text-[13px]" onSelect={() => onShare(x.id)}>{x.label}</DropdownMenuItem>)}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-export function ActivityButton({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button" aria-label={label} aria-current={active ? 'page' : undefined} onClick={onClick}
-          className={cn(
-            'relative flex h-10 w-full items-center justify-center rounded-none transition-colors [&_svg]:size-5',
-            'text-muted-foreground hover:text-foreground hover:bg-layer-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus)',
-            active && 'text-foreground before:bg-foreground before:absolute before:inset-y-2.5 before:left-0 before:w-[2px] before:rounded-r-full',
-          )}
-        >{children}</button>
-      </TooltipTrigger>
-      <TooltipContent side="right" className="text-xs">{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-// The source code link in the status bar, just before the cursor position.
-export function GitHubLink() {
-  return (
-    <a
-      href="https://github.com/toscani-tenekeu/runverse" target="_blank" rel="noopener noreferrer"
-      aria-label="Source code on GitHub" title="Source code on GitHub"
-      className="hover:bg-layer-hover hover:text-foreground inline-flex h-6 items-center rounded-sm px-1.5 transition-colors"
-    >
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="size-3.5"><path d={siGithub.path} /></svg>
-    </a>
-  );
-}
-
-export function StatusButton({ label, onClick, active, disabled, children }: { label: string; onClick: () => void; active?: boolean; disabled?: boolean; children: ReactNode }) {
-  return (
-    <button
-      type="button" onClick={onClick} disabled={disabled} aria-pressed={active} aria-label={label} title={label}
-      className={cn('hover:bg-layer-hover hover:text-foreground inline-flex h-6 items-center gap-1.5 rounded-sm px-1.5 transition-colors disabled:opacity-50 [&_svg]:size-3.5', active && 'text-brand')}
-    >{children}<span className="hidden sm:inline">{label}</span></button>
+      <MenuContent class="ws-share-menu">
+        <MenuLabel>Link stays available for</MenuLabel>
+        <For each={EXPIRIES}>{x => <MenuItem onSelect={() => props.onShare(x.id)}>{x.label}</MenuItem>}</For>
+      </MenuContent>
+    </Menu>
   );
 }
 
 /** The last run, in the status bar: a dot, then a word. */
-function RunStatus({ pending, error, result, preview }: { pending: boolean; error: boolean; result?: RunResult; preview: boolean }) {
-  if (preview) return null;
-  let tone = '', word = 'Ready';
-  if (pending) { tone = 'busy'; word = 'Running'; }
-  else if (error) { tone = 'bad'; word = 'Could not run'; }
-  else if (result) {
+function RunStatus(props: { pending: boolean; error: boolean; result?: RunResult; preview: boolean }) {
+  const state = createMemo(() => {
+    const result = props.result;
+    if (props.pending) return { tone: 'busy', word: 'Running' };
+    if (props.error) return { tone: 'bad', word: 'Could not run' };
+    if (!result) return { tone: '', word: 'Ready' };
     const stage = result.compile && result.compile.code !== 0 ? result.compile : result.run;
     const ok = stage === result.run && !stage.signal && stage.code === 0;
-    tone = ok ? 'ok' : 'bad';
-    word = ok ? `Done in ${result.durationMs} ms` : stage === result.run ? 'Failed' : 'Compile error';
-  }
-  return <span className="inline-flex items-center gap-1.5 px-1.5" aria-live="polite"><span className={cn('lp-dot', tone)} />{word}</span>;
-}
-
-function Output({ pending, error, result }: { pending: boolean; error?: string; result?: RunResult }) {
-  const box = 'min-h-0 flex-1 overflow-auto px-3 pb-2 font-mono text-[12.5px] leading-[1.55] break-words whitespace-pre-wrap';
-  if (pending) return <pre className={cn(box, 'text-muted-foreground')}>Running…</pre>;
-  if (error) return <pre className={cn(box, 'text-destructive')}>{error}</pre>;
-  if (!result) return <pre className={cn(box, 'text-muted-foreground')}>Press Run or {mod}+Enter to see the output here.</pre>;
-
-  const { compile, run } = result;
-  const compileFailed = compile && compile.code !== 0;
-  const stage = compileFailed ? compile : run;
-  const killed = stage.signal === 'SIGKILL' || stage.code === 137; // 137: killed by the memory limit
-  const status = compileFailed ? 'Compilation failed'
-    : killed ? 'Stopped: time or memory limit reached'
-    : stage.signal ? `Stopped by ${stage.signal}`
-    : `Exited with code ${stage.code}`;
-  const ok = !compileFailed && !stage.signal && stage.code === 0;
-
+    return { tone: ok ? 'ok' : 'bad', word: ok ? `Done in ${result.durationMs} ms` : stage === result.run ? 'Failed' : 'Compile error' };
+  });
   return (
-    <>
-      <pre className={box}>
-        {!compileFailed && compile?.stderr && <span className="text-warn">{compile.stderr}</span>}
-        {stage.stdout}
-        {stage.stderr && <span className="text-destructive">{stage.stderr}</span>}
-        {!stage.stdout && !stage.stderr && <span className="text-muted-foreground">(no output)</span>}
-      </pre>
-      <p className="text-muted-foreground flex h-7 shrink-0 items-center gap-2 border-t px-3 text-xs">
-        <span className={cn('lp-dot', ok ? 'ok' : 'bad')} />{status}
-      </p>
-    </>
+    <Show when={!props.preview}>
+      <span class="ws-status-item ws-run-status" aria-live="polite"><span class={cx('lp-dot', state().tone)} />{state().word}</span>
+    </Show>
   );
 }
 
-export function Logo({ className }: { className?: string }) {
+function Output(props: { pending: boolean; error?: string; result?: RunResult }) {
+  const view = createMemo(() => {
+    const r = props.result;
+    if (!r) return null;
+    const compileFailed = !!r.compile && r.compile.code !== 0;
+    const stage = compileFailed ? r.compile! : r.run;
+    const killed = stage.signal === 'SIGKILL' || stage.code === 137; // 137: killed by the memory limit
+    const status = compileFailed ? 'Compilation failed'
+      : killed ? 'Stopped: time or memory limit reached'
+      : stage.signal ? `Stopped by ${stage.signal}`
+      : `Exited with code ${stage.code}`;
+    const ok = !compileFailed && !stage.signal && stage.code === 0;
+    return { compile: r.compile, compileFailed, stage, status, ok };
+  });
   return (
-    <svg className={cn('size-6 shrink-0 overflow-visible', className)} viewBox="0 0 32 32" aria-hidden="true">
-      <path d="M23.8 8.2A11 11 0 1 0 23.8 23.8" fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" />
-      <path d="M13.2 11.2 21 16l-7.8 4.8z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-      <circle cx="27.5" cy="16" r="3.2" fill="var(--primary)" />
-    </svg>
+    <Show
+      when={!props.pending && !props.error && view()}
+      fallback={
+        <pre class={cx('ws-output', props.error && !props.pending ? 'danger-text' : 'muted')}>
+          {props.pending ? 'Running…' : props.error ?? `Press Run or ${mod}+Enter to see the output here.`}
+        </pre>
+      }
+    >{v => (
+      <>
+        <pre class="ws-output">
+          <Show when={!v().compileFailed && v().compile?.stderr}><span class="ws-log is-warn">{v().compile!.stderr}</span></Show>
+          {v().stage.stdout}
+          <Show when={v().stage.stderr}><span class="ws-log is-error">{v().stage.stderr}</span></Show>
+          <Show when={!v().stage.stdout && !v().stage.stderr}><span class="muted">(no output)</span></Show>
+        </pre>
+        <p class="ws-output-status"><span class={cx('lp-dot', v().ok ? 'ok' : 'bad')} />{v().status}</p>
+      </>
+    )}</Show>
   );
 }

@@ -3,8 +3,8 @@ name = "runverse-server"
 version = "1.6.3"
 edition = "2024"
 publish = false
-description = "Runverse API server (Rust port of api/)"
-license = "MIT"
+description = "Runverse API server"
+license = "AGPL-3.0-or-later"
 
 [lib]
 name = "runverse"

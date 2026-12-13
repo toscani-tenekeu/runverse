@@ -44,7 +44,7 @@ services:
 
   api:
     build:
-      context: ./api
+      context: ./server
       args:
         RUNVERSE_VERSION: ${RUNVERSE_VERSION:-} # set by scripts/deploy.sh
         RUNVERSE_COMMIT: ${RUNVERSE_COMMIT:-}
@@ -59,7 +59,7 @@ services:
       RUNS_PER_MINUTE: ${RUNS_PER_MINUTE:-30}
       SHARES_PER_HOUR: ${SHARES_PER_HOUR:-20}
       MAX_WORKSPACE_MB: ${MAX_WORKSPACE_MB:-100} # biggest workspace a run or share link can carry
-      # Fair sharing and abuse limits: api/src/limits/config.ts lists every setting and its default.
+      # Fair sharing and abuse limits: server/src/limits/config.rs lists every setting and its default.
       RATE_RUN_PER_MINUTE: ${RATE_RUN_PER_MINUTE:-20}
       LIMIT_RUNS_IN_FLIGHT_PER_VISITOR: ${LIMIT_RUNS_IN_FLIGHT_PER_VISITOR:-2}
       LIMIT_RUNS_IN_FLIGHT_TOTAL: ${LIMIT_RUNS_IN_FLIGHT_TOTAL:-24}

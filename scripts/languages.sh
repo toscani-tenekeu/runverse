@@ -11,11 +11,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ $# -eq 0 ]; then
-  docker compose exec -T api node dist/install.js
+  docker compose exec -T api runverse-server install
   exit 1
 fi
 
-# Backend frameworks are built by piston-packages/<id>.sh; everything else goes through install.js.
+# Backend frameworks are built by piston-packages/<id>.sh; everything else goes through runverse-server install.
 frameworks=()
 languages=()
 for id in "$@"; do
@@ -29,7 +29,7 @@ for id in "$@"; do
 done
 
 if [ ${#languages[@]} -gt 0 ]; then
-  docker compose exec -T api node dist/install.js "${languages[@]}"
+  docker compose exec -T api runverse-server install "${languages[@]}"
 fi
 
 custom=()

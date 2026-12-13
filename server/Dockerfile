@@ -1,4 +1,4 @@
-# Runverse API server (Rust). Same port, environment and data folder as api/Dockerfile: a drop-in replacement.
+# Runverse API server (Rust). Port 3000, uid 1000 and the /data folder.
 
 FROM rust:1-alpine AS build
 # C toolchain for the bundled SQLite and the TLS crypto backend.

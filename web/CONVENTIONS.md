@@ -1,10 +1,11 @@
-# web-solid: ownership and conventions
+# web: the Runverse editor (SolidJS)
 
-`web-solid/` is the SolidJS rewrite of `web/` (React). The backend is unchanged: same HTTP routes, JSON, cookies and
-WebSocket protocols. The look and the features stay; the implementation is pure Solid. `web/` stays as the reference
-until the switch, and nobody edits it or `api/`.
+The editor is a SolidJS + TypeScript app built with Vite and `vite-plugin-solid`, served by nginx under `/app/`. It
+talks to the Rust server in `server/` over the routes, JSON, cookies and WebSocket protocols listed in
+`server/MODULES.md`. `bun install`, then `bun run dev` (it proxies `/api` to `$API_URL`, default `localhost:8085`)
+and open `http://localhost:5173/editor`; `bun run build` must pass before every commit.
 
-## Rules (for every agent)
+## Rules
 
 1. **Idiomatic Solid.** Signals, `createStore`/`produce`, `createMemo`, `createAsync` for data, and the control-flow
    components `<Show>`, `<For>`, `<Index>`, `<Switch>/<Match>`, `<Dynamic>`, `<Portal>`, `<ErrorBoundary>`,
@@ -19,26 +20,9 @@ until the switch, and nobody edits it or `api/`.
 3. **Data and state:** `@solidjs/router` (`query`, `createAsync`, `action`, `revalidate`, `useNavigate`, `useParams`,
    `<A>`) and Solid stores. No TanStack Query.
 4. **Wire compatibility** with the API: same routes, JSON, cookies, WebSocket messages. The API client modules
-   (`src/api.ts`, `src/project/api.ts`, `src/db/api.ts`, `src/account/account.ts`, `src/limits/client.ts`) have the same
-   exports as in `web/`; extend them, do not fork them.
+   (`src/api.ts`, `src/project/api.ts`, `src/db/api.ts`, `src/account/account.ts`, `src/limits/client.ts`) are the only
+   place that calls the server; extend them, do not fork them.
 5. **Lean.** No dependency that ~30 lines of Solid can replace. Ask before adding any dependency.
-
-## Who owns what
-
-Phase 1 (foundation) created every file below. Placeholders say `OWNER: … Placeholder from Phase 1` at the top:
-replace their bodies, **keep their exported names and props** (other owners import them). Files only one area uses
-go next to that area's other files. Anything shared that you need from another owner: import it, do not copy it.
-
-| Owner | Files |
-| --- | --- |
-| foundation | `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `public/`, `vendor/`, `scripts/vendor.ts`, `src/main.tsx`, `src/index.css`, `src/shell.css`, `src/components/ui/*`, `src/lib/*`, `src/theme.ts`, `src/prefs.ts`, `src/storage.ts`, `src/links.ts`, `src/modes.ts`, `src/version.d.ts`, `src/vue-compiler.d.ts`, `src/Message.tsx`, `src/Placeholder.tsx`, `src/Dialog.tsx`, `src/preview.ts`, `src/bundler.ts`, `src/import.ts`, `src/export.ts`, all API clients (`src/api.ts`, `src/project/api.ts`, `src/db/api.ts`, `src/account/account.ts`, `src/limits/client.ts`), `src/workbench/*` (FileIcon, chrome, files, Tree, LanguagePicker, PanelAction, keys, mobile, workbench.css), `src/limits/WaitingRoom.tsx`, `src/account/AccountBadge.tsx` |
-| snippets | `src/Workspace.tsx`, `src/CodeEditor.tsx` (ported by foundation; also used by projects and databases, keep its props), `src/EditorTabs.tsx` (+ `Breadcrumbs`, used by projects), `src/Explorer.tsx`, `src/Terminal.tsx`, `src/WebPreview.tsx`, `src/ServerPreview.tsx`, `src/CommandPalette.tsx`, and new files only these use |
-| projects | `src/project/*` except `api.ts` (`ProjectWorkspace`, `MyProjects`, `NewProject` exist as placeholders; add `ProjectExplorer`, `ProjectDialogs`, `PtyTerminal`…) |
-| databases | `src/db/*` except `api.ts` (`DatabasePanel` exists as a placeholder; `db/env.ts` is copied from web) |
-| account | `src/Login.tsx`, `src/Settings.tsx` (`SettingsDialog`, `SHORTCUTS`, `ShareDialog`, `ImportDialog`, `ImportReportDialog`, `ImportKind`), `src/StartPage.tsx`, `src/account/*` UI, `src/limits/*` UI other than `WaitingRoom` |
-
-Foundation-owned files may be changed by others only to fix a bug or to add something genuinely shared; say so in the
-commit message.
 
 ## Routes (`src/main.tsx`)
 
@@ -46,12 +30,12 @@ The root layout `AuthGate` checks `authQuery`: the first check shows "Loading…
 is enabled and there is no session; a 401 anywhere (`rv-unauthorized` event) revalidates it. An `ErrorBoundary`
 around the pages shows "Runverse can't reach its server." for uncaught data errors.
 
-| Path | Component | Owner |
-| --- | --- | --- |
-| `/editor` | `StartPage` (renders `MyProjects`, `NewProject`; `#projects` scrolls to them) | account (+ projects) |
-| `/editor/:lang` | `EditorPage` → `Workspace` keyed by language id, draft from `takePendingWorkspace` or `rv-draft-<id>`, else the starter | snippets |
-| `/s/:id` | `SnippetPage` → `ProjectWorkspace` for `kind: 'workspace'`, else `Workspace` (`persist={false}`, `expiresAt`) | snippets / projects |
-| `*404` | "This page doesn't exist." | foundation |
+| Path | Component |
+| --- | --- |
+| `/editor` | `StartPage` (renders `MyProjects`, `NewProject`; `#projects` scrolls to them) |
+| `/editor/:lang` | `EditorPage` → `Workspace` keyed by language id, draft from `takePendingWorkspace` or `rv-draft-<id>`, else the starter |
+| `/s/:id` | `SnippetPage` → `ProjectWorkspace` for `kind: 'workspace'`, else `Workspace` (`persist={false}`, `expiresAt`) |
+| `*404` | "This page doesn't exist." |
 
 `<Toaster />` is mounted once next to the router. In production nginx serves these paths with `/app/index.html`; the
 dev server does the same (`vite.config.ts`), so `bun run dev` and open `http://localhost:5173/editor`.

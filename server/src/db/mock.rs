@@ -677,7 +677,11 @@ mod tests {
         assert!(sentence(3, 7).ends_with('.'));
         assert_eq!(utf16_tail("abcdef", 3), "def");
         assert_eq!(utf16_tail("abc", 0), "abc");
-        assert_eq!(float(1.0, 999.0, 2).mul_add(100.0, 0.0).fract(), 0.0);
+        for _ in 0..200 {
+            // At most two decimals (compared with a tolerance: 12.34 * 100 is not exactly 1234 in binary).
+            let cents = float(1.0, 999.0, 2) * 100.0;
+            assert!((cents - cents.round()).abs() < 1e-6, "{cents}");
+        }
     }
 
     #[test]

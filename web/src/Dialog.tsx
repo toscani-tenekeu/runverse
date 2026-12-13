@@ -1,8 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { createSignal, onCleanup, onMount, Show, type JSX } from 'solid-js';
+import { Button, Modal } from '@/components/ui';
 
 interface Request {
   title: string;
@@ -17,84 +14,85 @@ interface Request {
 
 type Options = Omit<Request, 'resolve' | 'confirmLabel'> & { confirmLabel?: string };
 
-// In-page replacement for window.prompt / window.confirm, used through promises:
-//   const name = await dialog.prompt({ title: 'New file', value: 'main.py' });
-export function useDialog() {
-  const [req, setReq] = useState<Request | null>(null);
-
+/**
+ * In-page replacement for window.prompt / window.confirm, used through promises:
+ *   const dialog = createDialog();
+ *   const name = await dialog.prompt({ title: 'New file', value: 'main.py' });
+ *   ...and render {dialog.view} once in the component's JSX.
+ */
+export function createDialog(): {
+  prompt: (o: Options & { value: string }) => Promise<string | null>;
+  confirm: (o: Options) => Promise<boolean>;
+  view: JSX.Element;
+} {
+  const [req, setReq] = createSignal<Request | null>(null);
   const open = (o: Options, confirmLabel: string) =>
     new Promise<string | null>(resolve => setReq({ confirmLabel, ...o, resolve }));
 
   return {
-    prompt: (o: Options & { value: string }) => open(o, 'Create'),
-    confirm: (o: Options) => open(o, 'OK').then(v => v !== null),
-    element: req && (
-      <DialogBox
-        key={req.title + req.value}
-        req={req}
-        close={value => { req.resolve(value); setReq(null); }}
-      />
+    prompt: o => open(o, 'Create'),
+    confirm: o => open(o, 'OK').then(v => v !== null),
+    view: (
+      <Show when={req()} keyed>
+        {r => <DialogBox req={r} close={value => { r.resolve(value); setReq(null); }} />}
+      </Show>
     ),
   };
 }
 
-function DialogBox({ req, close }: { req: Request; close: (value: string | null) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState(req.value ?? '');
-  const [error, setError] = useState<string | null>(null);
+function DialogBox(props: { req: Request; close: (value: string | null) => void }) {
+  let input: HTMLInputElement | undefined;
+  const req = props.req;
+  const [value, setValue] = createSignal(req.value ?? '');
+  const [error, setError] = createSignal<string | null>(null);
   const asking = req.value !== undefined;
 
   // Select the name but not the folder or the extension, like a file manager does. The dialog's focus trap
   // selects the whole field whenever it (re)focuses it, so apply this on every focus until the person types.
-  const touched = useRef(false);
+  let touched = false;
   const selectName = () => requestAnimationFrame(() => {
-    const el = input.current;
-    if (!el || touched.current) return;
+    const el = input;
+    if (!el || touched) return;
     const base = el.value.lastIndexOf('/') + 1;
     const dot = el.value.lastIndexOf('.');
     el.setSelectionRange(base, dot > base ? dot : el.value.length);
   });
-  useEffect(() => {
-    const t = setTimeout(() => input.current?.focus(), 30);
-    return () => clearTimeout(t);
-  }, []);
+  onMount(() => {
+    const t = setTimeout(() => input?.focus(), 30);
+    onCleanup(() => clearTimeout(t));
+  });
 
-  const submit = (e: FormEvent) => {
+  const submit = (e: SubmitEvent) => {
     e.preventDefault();
-    if (!asking) return close('');
-    const v = value.trim();
+    if (!asking) return props.close('');
+    const v = value().trim();
     const problem = !v ? 'Enter a name.' : req.validate?.(v) ?? null;
-    if (problem) { setError(problem); input.current?.focus(); return; }
-    close(v);
+    if (problem) { setError(problem); input?.focus(); return; }
+    props.close(v);
   };
 
   return (
-    <Dialog open onOpenChange={o => { if (!o) close(null); }}>
-      <DialogContent className="gap-4 px-6 py-5 sm:max-w-md" showCloseButton={false} onOpenAutoFocus={e => { if (asking) e.preventDefault(); }}>
-        <form onSubmit={submit} className="grid gap-3">
-          <DialogHeader className="gap-1">
-            <DialogTitle>{req.title}</DialogTitle>
-            {req.message
-              ? <DialogDescription className="text-xs">{req.message}</DialogDescription>
-              : <DialogDescription className="sr-only">{req.title}</DialogDescription>}
-          </DialogHeader>
-          {asking && (
-            <div className="grid gap-1.5">
-              <Input
-                ref={input} value={value} className="bg-layer-2 h-9 font-mono text-[13px]"
-                onChange={e => { touched.current = true; setValue(e.target.value); setError(null); }}
-                onFocus={selectName}
-                spellCheck={false} autoComplete="off" aria-invalid={!!error} aria-describedby="dialog-hint"
-              />
-              <p id="dialog-hint" className={cn('text-xs', error ? 'text-destructive' : 'text-muted-foreground')}>{error ?? req.hint}</p>
-            </div>
-          )}
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => close(null)}>Cancel</Button>
-            <Button type="submit" size="sm" variant={req.danger ? 'destructive' : 'default'} autoFocus={!asking}>{req.confirmLabel}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <Modal
+      title={req.title} description={req.message} onClose={() => props.close(null)}
+      closeButton={false} autoFocus={!asking} class="prompt-dialog"
+    >
+      <form onSubmit={submit} class="prompt-form">
+        <Show when={asking}>
+          <div class="prompt-field">
+            <input
+              ref={input} value={value()} class="field prompt-input"
+              onInput={e => { touched = true; setValue(e.currentTarget.value); setError(null); }}
+              onFocus={selectName}
+              spellcheck={false} autocomplete="off" aria-invalid={!!error()} aria-describedby="dialog-hint"
+            />
+            <p id="dialog-hint" class={error() ? 'danger-text' : 'muted'}>{error() ?? req.hint}</p>
+          </div>
+        </Show>
+        <div class="modal-footer">
+          <Button variant="ghost" size="sm" onClick={() => props.close(null)}>Cancel</Button>
+          <Button type="submit" size="sm" variant={req.danger ? 'danger' : 'primary'} autofocus={!asking}>{req.confirmLabel}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

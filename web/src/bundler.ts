@@ -2,7 +2,7 @@
 // preview, entirely in the browser. Files are compiled to CommonJS-style modules, wired together
 // by a small loader, and the framework libraries come from Runverse's own /vendor bundles.
 import type { CodeFile } from './api';
-import { injectBridge, inlineAssets } from './WebPreview';
+import { injectBridge, inlineAssets } from './preview';
 
 type Compiled = { code: string; deps: string[] };
 

@@ -75,7 +75,7 @@ export async function turnstileToken(): Promise<string | null> {
   if (!turnstileSiteKey) return null;
   await loadScript();
   const box = document.createElement('div');
-  box.className = 'bg-background fixed right-4 bottom-4 z-50 rounded-(--r-md) border p-2 shadow-lg';
+  box.className = 'turnstile-box';
   document.body.appendChild(box);
   try {
     return await new Promise<string>((resolve, reject) => {
