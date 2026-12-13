@@ -2,6 +2,27 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 2.0.0 (2026-12-13)
+
+Runverse is now a Rust server and a SolidJS editor, released under the AGPL-3.0. The API stays the same, so existing links, projects and settings keep working.
+
+### Changed
+- The API server is rewritten in Rust (axum, tokio), replacing the Node/Fastify server, with the same routes and responses ([#108](https://github.com/toscani-tenekeu/runverse/pull/108))
+- The editor is rewritten in SolidJS (Vite, TypeScript, Kobalte), replacing the React app ([#108](https://github.com/toscani-tenekeu/runverse/pull/108))
+- Runverse is now licensed under the GNU AGPL-3.0-or-later ([#108](https://github.com/toscani-tenekeu/runverse/pull/108))
+- `scripts/auth.sh` and `scripts/languages.sh` call the new `runverse-server auth-cli` and `runverse-server install` ([#108](https://github.com/toscani-tenekeu/runverse/pull/108))
+
+### Added
+- CI on every pull request: clippy and server tests, the editor build, and the whole Docker stack with the smoke test and an end-to-end test of projects, previews, the terminal and every database engine ([#109](https://github.com/toscani-tenekeu/runverse/pull/109))
+
+### Fixed
+- Project MongoDB databases start again on current MongoDB 8.0 images ([#109](https://github.com/toscani-tenekeu/runverse/pull/109))
+- `scripts/smoke.sh` waits for the language list instead of skipping the language checks ([#109](https://github.com/toscani-tenekeu/runverse/pull/109))
+- Point the default preview address at host77 ([#107](https://github.com/toscani-tenekeu/runverse/pull/107))
+
+### Upgrading
+Rebuild and restart with `./scripts/deploy.sh v2.0.0`, or `docker compose build && docker compose up -d`. The data volume is read as before. Piston packages installed earlier stay installed.
+
 ## 1.6.3 (2026-12-08)
 
 ### Fixed

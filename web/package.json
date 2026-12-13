@@ -1,6 +1,6 @@
 {
   "name": "runverse-web",
-  "version": "1.6.3",
+  "version": "2.0.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
