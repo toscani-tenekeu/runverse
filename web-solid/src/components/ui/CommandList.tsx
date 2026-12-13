@@ -28,6 +28,11 @@ export type CommandListProps = {
   autofocus?: boolean;
   class?: string;
   listStyle?: JSX.CSSProperties;
+  /**
+   * Custom matching: a score for an entry against the trimmed, lower-cased query (0 hides it). Within a group,
+   * higher scores come first. Defaults to "every word appears in the label or keywords".
+   */
+  match?: (entry: CommandEntry, query: string) => number;
 };
 
 const matches = (entry: CommandEntry, words: string[]) => {
@@ -43,7 +48,16 @@ export function CommandList(props: CommandListProps) {
   let list!: HTMLDivElement;
 
   const visible = createMemo(() => {
-    const words = query().toLowerCase().split(/\s+/).filter(Boolean);
+    const q = query().toLowerCase().trim();
+    const score = props.match;
+    if (score && q) {
+      const scored = props.items.map((e, i) => ({ e, i, s: score(e, q) })).filter(x => x.s > 0);
+      const groups = [...new Set(scored.map(x => x.e.group))];
+      return scored
+        .sort((a, b) => groups.indexOf(a.e.group) - groups.indexOf(b.e.group) || b.s - a.s || a.i - b.i)
+        .map(x => x.e);
+    }
+    const words = q.split(/\s+/).filter(Boolean);
     return words.length ? props.items.filter(e => matches(e, words)) : props.items;
   });
   const enabled = createMemo(() => visible().filter(e => !e.disabled));
