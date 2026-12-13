@@ -1,0 +1,62 @@
+/* Settings, share and import dialogs (Settings.tsx). */
+.settings-section { display: grid; gap: var(--sp-2); }
+.settings-section > .lp-label { margin: 0; }
+.settings-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: 32px;
+  font-size: var(--fs-sm);
+}
+.settings-note { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); }
+
+.theme-choice {
+  display: inline-flex; padding: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
+}
+.theme-option {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-sm);
+  font-size: var(--fs-xs); text-transform: capitalize; color: var(--text-muted);
+  transition: color var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+.theme-option:hover { color: var(--text); }
+.theme-option[aria-checked="true"] { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.theme-option > svg { width: 14px; height: 14px; }
+
+.font-size { display: flex; align-items: center; gap: var(--sp-1); }
+.font-size > output { width: 48px; text-align: center; font-family: var(--mono); font-size: var(--fs-xs); }
+
+.settings-list {
+  margin: 0; padding: 0; list-style: none; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
+}
+.settings-list > li + li { border-top: 1px solid var(--border); }
+.share-link { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
+.share-link-text { flex: 1; min-width: 0; display: grid; }
+.share-link-text > a { font-family: var(--mono); font-size: var(--fs-xs); color: var(--link); }
+.share-link-text > a:hover { color: var(--brand-hover); }
+.share-link-text > span { font-size: var(--fs-2xs); color: var(--text-muted); }
+
+.shortcuts {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px var(--sp-4); margin: 0; font-size: var(--fs-xs);
+}
+.shortcuts > dt { display: flex; gap: var(--sp-1); }
+.shortcuts > dd { margin: 0; color: var(--text-muted); }
+
+.settings-version { margin: 0; font-family: var(--mono); font-size: var(--fs-2xs); color: var(--text-muted); }
+
+.share-url { display: flex; gap: var(--sp-2); align-items: center; }
+.share-url > .field { flex: 1; min-width: 0; font-family: var(--mono); }
+
+.import-options { display: grid; gap: var(--sp-2); }
+.import-option {
+  display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3); text-align: left;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+.import-option:hover { background: var(--layer-hover); border-color: var(--border-strong); }
+.import-option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.import-option > svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; color: var(--text-muted); }
+.import-option > span { display: grid; gap: 2px; }
+.import-option strong { font-size: var(--fs-sm); font-weight: 500; }
+.import-option span span { font-size: var(--fs-xs); color: var(--text-muted); }
+
+.import-skipped { font-size: var(--fs-xs); }
+.import-skipped > li { display: flex; justify-content: space-between; gap: var(--sp-3); padding: 6px var(--sp-3); }
+.import-skipped code { font-family: var(--mono); }
+.import-skipped li > span { flex-shrink: 0; color: var(--text-muted); }

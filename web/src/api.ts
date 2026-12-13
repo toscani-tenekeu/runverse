@@ -1,3 +1,5 @@
+import { query } from '@solidjs/router';
+
 export interface Language {
   id: string;
   name: string;
@@ -44,14 +46,17 @@ export const deleteSharedLink = (id: string, token: string) =>
   request<unknown>(`/snippets/${id}`, { method: 'DELETE', headers: { 'x-delete-token': token } });
 export const getSnippet = (id: string) => request<Code & { expiresAt: number }>(`/snippets/${id}`);
 
-export const languagesQuery = { queryKey: ['languages'], queryFn: getLanguages, staleTime: 60_000 };
+// Cached reads for @solidjs/router: `const langs = createAsync(() => languagesQuery())`; after a change,
+// `revalidate(languagesQuery.key)` (or the key string) refetches everyone that reads it.
+export const languagesQuery = query(getLanguages, 'languages');
+export const snippetQuery = query((id: string) => getSnippet(id), 'snippet');
 
 export interface AuthState { authEnabled: boolean; authenticated: boolean; username?: string }
 export const getAuth = () => request<AuthState>('/auth/me');
 export const signIn = (credentials: { username: string; password: string }) =>
   request<unknown>('/auth/login', { method: 'POST', body: JSON.stringify(credentials) });
 export const signOut = () => request<unknown>('/auth/logout', { method: 'POST' });
-export const authQuery = { queryKey: ['auth'], queryFn: getAuth, staleTime: 60_000 };
+export const authQuery = query(getAuth, 'auth');
 
 export interface TerminalResult { stdout: string; stderr: string; code: number | null; signal: string | null; cwd: string; durationMs: number }
 export const runTerminal = (body: { files: CodeFile[]; folders: string[]; cwd: string; command: string; language?: string }) =>

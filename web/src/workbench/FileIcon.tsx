@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils';
+import { cx } from '@/lib/utils';
 
 // VS Code-style icons (Material Icon Theme, MIT) served as static SVGs from public/icons: nothing is bundled,
 // the browser fetches only the icons a project actually shows. The icon is picked by exact file name first,
@@ -70,13 +70,13 @@ const iconFor = (name: string) => {
   return (dot >= 0 && EXT[base.slice(dot + 1)]) || 'document';
 };
 
-export function FileIcon({ name, className }: { name: string; className?: string }) {
-  return <img src={`${BASE}file/${iconFor(name)}.svg`} alt="" aria-hidden="true" draggable={false} loading="lazy" className={cn('size-4 shrink-0', className)} />;
+export function FileIcon(props: { name: string; class?: string }) {
+  return <img src={`${BASE}file/${iconFor(props.name)}.svg`} alt="" aria-hidden="true" draggable={false} loading="lazy" class={cx('file-icon', props.class)} />;
 }
 
-export function FolderIcon({ open, name = '', className }: { open: boolean; name?: string; className?: string }) {
-  const key = FOLDERS[name.toLowerCase()] ?? 'base';
-  return <img src={`${BASE}folder/${key}${open ? '-open' : ''}.svg`} alt="" aria-hidden="true" draggable={false} className={cn('size-4 shrink-0', className)} />;
+export function FolderIcon(props: { open: boolean; name?: string; class?: string }) {
+  const key = () => FOLDERS[(props.name ?? '').toLowerCase()] ?? 'base';
+  return <img src={`${BASE}folder/${key()}${props.open ? '-open' : ''}.svg`} alt="" aria-hidden="true" draggable={false} class={cx('file-icon', props.class)} />;
 }
 
 // Real language and framework logos (Devicon, MIT). No logo for a language: a neutral code glyph.
@@ -86,9 +86,12 @@ const LANG_LOGOS = new Set(['c', 'cpp', 'csharp', 'java', 'python', 'javascript'
 // Project templates whose logo lives elsewhere: Node.js (file icons), the empty project (a folder).
 const OTHER_LOGOS: Record<string, string> = { node: 'file/nodejs', blank: 'folder/base' };
 
-export function LangIcon({ id, className }: { id: string; className?: string }) {
-  const key = id === 'web' ? 'html' : id;
-  if (OTHER_LOGOS[key]) return <img src={`${BASE}${OTHER_LOGOS[key]}.svg`} alt="" aria-hidden="true" draggable={false} className={cn('size-4 shrink-0', className)} />;
-  if (!LANG_LOGOS.has(key)) return <img src={`${BASE}file/document.svg`} alt="" aria-hidden="true" draggable={false} className={cn('size-4 shrink-0', className)} />;
-  return <img src={`${BASE}lang/${key}.svg`} alt="" aria-hidden="true" draggable={false} className={cn('size-4 shrink-0', className)} />;
+export function LangIcon(props: { id: string; class?: string }) {
+  const src = () => {
+    const key = props.id === 'web' ? 'html' : props.id;
+    if (OTHER_LOGOS[key]) return `${BASE}${OTHER_LOGOS[key]}.svg`;
+    if (!LANG_LOGOS.has(key)) return `${BASE}file/document.svg`;
+    return `${BASE}lang/${key}.svg`;
+  };
+  return <img src={src()} alt="" aria-hidden="true" draggable={false} class={cx('file-icon', props.class)} />;
 }

@@ -1,19 +1,33 @@
 // Preview of a backend framework project (Laravel, Django, Flask, FastAPI, Express).
-// The app never listens on a port: each request (the address bar, a link, a form, a fetch()
-// from the page) runs it once in the sandbox, and the page it returns is shown here.
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type FormEvent } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, RotateCw } from 'lucide-react';
+// The app never listens on a port: each request (the address bar, a link, a form, a fetch() from the page) runs
+// it once in the sandbox, and the page it returns is shown here.
+import { createSignal, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
+import { ChevronLeftIcon, ChevronRightIcon, Loader2Icon, RotateCwIcon } from 'lucide-solid';
 import { runCode, type Code, type CodeFile, type HttpResponse } from './api';
-import { injectBridge, inlineAssets, type LogLine } from './WebPreview';
+import { injectBridge, inlineAssets, type LogLine } from './preview';
+import { exposeHandle, type HandleRef } from '@/lib/utils';
+import './workspace.css';
 
 export interface ServerPreviewHandle {
   /** Sends the address bar's request again (the Run button). */
   reload: () => void;
 }
 
-interface Props {
+/** Turns any URL the app wrote into a path on the app: "/a?b", "http://localhost/a" or relative to the page. */
+export function appPath(href: string, current: string) {
+  try {
+    const url = new URL(href, `http://localhost${current}`);
+    if (url.hostname !== 'localhost' && url.hostname !== '127.0.0.1' && url.hostname !== 'testserver') return null;
+    return url.pathname + url.search;
+  } catch {
+    return null;
+  }
+}
+
+export interface ServerPreviewProps {
   code: Code;
   onLog: (line: LogLine) => void;
+  ref?: HandleRef<ServerPreviewHandle>;
 }
 
 interface Shown {
@@ -31,17 +45,6 @@ const decode = (base64: string) => {
 };
 const encode = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
 const header = (res: HttpResponse, name: string) => res.headers.find(h => h[0].toLowerCase() === name)?.[1] ?? '';
-
-/** Turns any URL the app wrote into a path on the app: "/a?b", "http://localhost/a" or relative to the page. */
-export function appPath(href: string, current: string) {
-  try {
-    const url = new URL(href, `http://localhost${current}`);
-    if (url.hostname !== 'localhost' && url.hostname !== '127.0.0.1' && url.hostname !== 'testserver') return null;
-    return url.pathname + url.search;
-  } catch {
-    return null;
-  }
-}
 
 // Inside the frame: links, forms and fetch() to the app go to the editor, which runs the request.
 const NAV_BRIDGE = (current: string) => `<script>(() => {
@@ -115,8 +118,8 @@ const STATUS_TEXT: Record<number, string> = {
 };
 
 /**
- * Finds the workspace file a page asks for (stylesheets, scripts, SVG): frameworks serve them
- * from public/ or static/ folders, so try those too.
+ * Finds the workspace file a page asks for (stylesheets, scripts, SVG): frameworks serve them from public/ or
+ * static/ folders, so try those too.
  */
 function assetLookup(files: CodeFile[]) {
   const byName = new Map(files.map(f => [f.name, f.content]));
@@ -133,22 +136,25 @@ function assetLookup(files: CodeFile[]) {
   };
 }
 
-export const ServerPreview = forwardRef<ServerPreviewHandle, Props>(function ServerPreview({ code, onLog }, ref) {
-  const [address, setAddress] = useState('/');
-  const [typed, setTyped] = useState('/');
-  const [shown, setShown] = useState<Shown | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const history = useRef<{ list: string[]; at: number }>({ list: ['/'], at: 0 });
-  const [, bump] = useState(0);
-  const cookies = useRef(new Map<string, string>());
-  const frame = useRef<HTMLIFrameElement>(null);
-  const codeRef = useRef(code);
-  codeRef.current = code;
-  const onLogRef = useRef(onLog);
-  onLogRef.current = onLog;
+function prettyJson(text: string) {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
+}
 
-  const cookieHeader = () => [...cookies.current].map(([k, v]) => `${k}=${v}`).join('; ');
+export function ServerPreview(props: ServerPreviewProps) {
+  const [address, setAddress] = createSignal('/');
+  const [typed, setTyped] = createSignal('/');
+  const [shown, setShown] = createSignal<Shown | null>(null);
+  const [pending, setPending] = createSignal(false);
+  const [error, setError] = createSignal('');
+  const [history, setHistory] = createSignal<{ list: string[]; at: number }>({ list: ['/'], at: 0 });
+  const cookies = new Map<string, string>();
+  let frame: HTMLIFrameElement | undefined;
+
+  const cookieHeader = () => [...cookies].map(([k, v]) => `${k}=${v}`).join('; ');
   const keepCookies = (res: HttpResponse) => {
     for (const [name, value] of res.headers) {
       if (name.toLowerCase() !== 'set-cookie') continue;
@@ -158,33 +164,32 @@ export const ServerPreview = forwardRef<ServerPreviewHandle, Props>(function Ser
       const key = pair!.slice(0, at).trim();
       const expired = attrs.some(a => /^\s*max-age\s*=\s*(0|-)/i.test(a)) ||
         attrs.some(a => /^\s*expires\s*=/i.test(a) && Date.parse(a.split('=').slice(1).join('=')) < Date.now());
-      if (expired) cookies.current.delete(key);
-      else cookies.current.set(key, pair!.slice(at + 1).trim());
+      if (expired) cookies.delete(key);
+      else cookies.set(key, pair!.slice(at + 1).trim());
     }
   };
 
   /** Runs one request, logging it; returns the response or null when the app gave none. */
-  const send = useCallback(async (method: string, path: string, headers: Record<string, string>, body: string) => {
+  const send = async (method: string, path: string, headers: Record<string, string>, body: string) => {
     const started = Date.now();
     const result = await runCode({
-      ...codeRef.current,
-      request: { method, path, headers: { ...headers, ...(cookies.current.size ? { cookie: cookieHeader() } : {}) }, body },
+      ...props.code,
+      request: { method, path, headers: { ...headers, ...(cookies.size ? { cookie: cookieHeader() } : {}) }, body },
     });
-    const log = onLogRef.current;
-    for (const line of result.run.stdout.split('\n')) if (line.trim()) log({ level: 'log', text: line });
-    for (const line of result.run.stderr.split('\n')) if (line.trim()) log({ level: 'error', text: line });
+    for (const line of result.run.stdout.split('\n')) if (line.trim()) props.onLog({ level: 'log', text: line });
+    for (const line of result.run.stderr.split('\n')) if (line.trim()) props.onLog({ level: 'error', text: line });
     const res = result.response ?? null;
     if (res) keepCookies(res);
     const killed = result.run.signal === 'SIGKILL' || result.run.code === 137;
-    log({
+    props.onLog({
       level: res && res.status < 400 ? 'info' : 'warn',
       text: `${method} ${path} → ${res ? `${res.status} ${STATUS_TEXT[res.status] ?? ''}`.trim() : killed ? 'stopped: time or memory limit' : 'no response'} · ${Date.now() - started} ms`,
     });
     return { res, ms: Date.now() - started, killed };
-  }, []);
+  };
 
   /** Loads a page into the preview, following redirects like a browser. */
-  const navigate = useCallback(async (method: string, path: string, type?: string, body?: string, push = true) => {
+  const open = async (method: string, path: string, type?: string, body?: string, push = true) => {
     setPending(true);
     setError('');
     try {
@@ -209,18 +214,18 @@ export const ServerPreview = forwardRef<ServerPreviewHandle, Props>(function Ser
         const contentType = header(res, 'content-type');
         const text = decode(res.body);
         const html = /html/i.test(contentType) || (!contentType && /^\s*</.test(text));
+        const files = props.code.files;
         const doc = html
-          ? injectBridge(inlineAssets({ name: 'index.html', content: text }, codeRef.current.files, text, assetLookup(codeRef.current.files)), NAV_BRIDGE(p))
+          ? injectBridge(inlineAssets({ name: 'index.html', content: text }, files, text, assetLookup(files)), NAV_BRIDGE(p))
           : null;
         setShown({ path: p, status: res.status, type: contentType, body: text, doc, ms });
         setAddress(p);
         setTyped(p);
         if (push) {
-          const h = history.current;
+          const h = history();
           if (h.list[h.at] !== p) {
-            h.list = [...h.list.slice(0, h.at + 1), p];
-            h.at = h.list.length - 1;
-            bump(n => n + 1);
+            const list = [...h.list.slice(0, h.at + 1), p];
+            setHistory({ list, at: list.length - 1 });
           }
         }
         break;
@@ -230,26 +235,28 @@ export const ServerPreview = forwardRef<ServerPreviewHandle, Props>(function Ser
     } finally {
       setPending(false);
     }
-  }, [send]);
+  };
 
-  useImperativeHandle(ref, () => ({ reload: () => void navigate('GET', address, undefined, undefined, false) }), [navigate, address]);
+  const reload = () => void open('GET', address(), undefined, undefined, false);
+  exposeHandle(props.ref, { reload });
 
-  // The first page loads by itself.
-  useEffect(() => { void navigate('GET', '/', undefined, undefined, false); }, [navigate]);
+  onMount(() => {
+    // The first page loads by itself.
+    void open('GET', '/', undefined, undefined, false);
 
-  // Messages from the page: navigation, fetch() calls and console output.
-  useEffect(() => {
+    // Messages from the page: navigation, fetch() calls and console output.
     const listen = async (e: MessageEvent) => {
-      if (e.source !== frame.current?.contentWindow) return;
+      if (!frame || e.source !== frame.contentWindow) return;
       const data = e.data;
-      if (data?.__runverse) return onLogRef.current({ level: data.level, text: String(data.text) });
+      if (data?.__runverse) return props.onLog({ level: data.level, text: String(data.text) });
       if (data?.__rv_nav) {
         const { method, path, type, body } = data.__rv_nav;
-        return void navigate(method, path, type, body);
+        return void open(method, path, type, body);
       }
       if (data?.__rv_fetch) {
         const { id, method, path, headers, body } = data.__rv_fetch;
-        const reply = (msg: object) => frame.current?.contentWindow?.postMessage({ __rv_fetch_reply: { id, ...msg } }, '*');
+        const target = frame.contentWindow;
+        const reply = (msg: object) => target?.postMessage({ __rv_fetch_reply: { id, ...msg } }, '*');
         try {
           const { res } = await send(method, path, headers, body ? encode(body) : '');
           if (!res) return reply({ error: 'The app did not answer.' });
@@ -260,70 +267,67 @@ export const ServerPreview = forwardRef<ServerPreviewHandle, Props>(function Ser
       }
     };
     addEventListener('message', listen);
-    return () => removeEventListener('message', listen);
-  }, [navigate, send]);
+    onCleanup(() => removeEventListener('message', listen));
+  });
 
-  const h = history.current;
   const move = (step: number) => {
+    const h = history();
     const at = h.at + step;
     if (at < 0 || at >= h.list.length) return;
-    h.at = at;
-    bump(n => n + 1);
-    void navigate('GET', h.list[at]!, undefined, undefined, false);
+    setHistory({ ...h, at });
+    void open('GET', h.list[at]!, undefined, undefined, false);
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = (e: SubmitEvent) => {
     e.preventDefault();
-    const path = appPath(typed.trim() || '/', '/');
-    if (path !== null) void navigate('GET', path);
+    const path = appPath(typed().trim() || '/', '/');
+    if (path !== null) void open('GET', path);
   };
 
-  const json = shown && /json/i.test(shown.type) ? prettyJson(shown.body) : null;
-
-  const icon = 'text-muted-foreground hover:text-foreground hover:bg-layer-hover inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color] duration-(--fast) disabled:opacity-40 [&_svg]:size-3.5';
-  const out = 'h-full overflow-auto bg-background p-3 font-mono text-[12.5px] whitespace-pre-wrap';
+  const text = () => {
+    const s = shown();
+    if (!s) return '';
+    return /json/i.test(s.type) ? prettyJson(s.body) : s.body;
+  };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <form className="bg-layer flex h-10 shrink-0 items-center gap-0.5 border-b px-1.5" onSubmit={submit}>
-        <button type="button" className={icon} aria-label="Back" title="Back" disabled={h.at === 0 || pending} onClick={() => move(-1)}><ChevronLeft /></button>
-        <button type="button" className={icon} aria-label="Forward" title="Forward" disabled={h.at >= h.list.length - 1 || pending} onClick={() => move(1)}><ChevronRight /></button>
-        <button type="button" className={icon} aria-label="Reload" title="Reload (Ctrl+Enter)" disabled={pending} onClick={() => void navigate('GET', address, undefined, undefined, false)}><RotateCw /></button>
-        <label className="bg-background border-border-strong hover:border-(--field-border) focus-within:border-brand mx-1 flex h-7 min-w-0 flex-1 items-center rounded-md border px-2 font-mono text-[12px] transition-colors">
-          <span className="text-muted-foreground" aria-hidden="true">localhost</span>
-          <input className="min-w-0 flex-1 bg-transparent outline-none" value={typed} onChange={e => setTyped(e.target.value)} aria-label="Address" spellCheck={false} autoComplete="off" />
+    <div class="server-preview">
+      <form class="address-bar" onSubmit={submit}>
+        <button type="button" class="address-action" aria-label="Back" title="Back" disabled={history().at === 0 || pending()} onClick={() => move(-1)}>
+          <ChevronLeftIcon />
+        </button>
+        <button
+          type="button" class="address-action" aria-label="Forward" title="Forward"
+          disabled={history().at >= history().list.length - 1 || pending()} onClick={() => move(1)}
+        ><ChevronRightIcon /></button>
+        <button type="button" class="address-action" aria-label="Reload" title="Reload (Ctrl+Enter)" disabled={pending()} onClick={reload}>
+          <RotateCwIcon />
+        </button>
+        <label class="address-field">
+          <span class="muted" aria-hidden="true">localhost</span>
+          <input value={typed()} onInput={e => setTyped(e.currentTarget.value)} aria-label="Address" spellcheck={false} autocomplete="off" />
         </label>
-        {shown && !pending && (
-          <span className="text-muted-foreground inline-flex items-center gap-1.5 px-1.5 font-mono text-[11px]" title={`${shown.ms} ms`}><span className={`lp-dot ${shown.status < 400 ? 'ok' : 'bad'}`} />{shown.status}</span>
-        )}
-        {pending && <Loader2 className="text-muted-foreground size-3.5 animate-spin" aria-label="Loading" />}
+        <Show when={!pending() && shown()}>{s => (
+          <span class="address-status" title={`${s().ms} ms`}><span class={`lp-dot ${s().status < 400 ? 'ok' : 'bad'}`} />{s().status}</span>
+        )}</Show>
+        <Show when={pending()}><Loader2Icon class="address-spinner spin" aria-label="Loading" /></Show>
       </form>
-      <div className="min-h-0 flex-1">
-        {error ? (
-          <pre className={`${out} text-destructive`}>{error}</pre>
-        ) : !shown ? (
-          <pre className={`${out} text-muted-foreground`}>Starting the app…</pre>
-        ) : shown.doc !== null ? (
-          <iframe
-            ref={frame}
-            className="block size-full border-0 bg-white"
-            title="Preview"
-            // No allow-same-origin: the page can't reach Runverse's cookies or storage.
-            sandbox="allow-scripts allow-modals allow-forms allow-popups"
-            srcDoc={shown.doc}
-          />
-        ) : (
-          <pre className={out}>{json ?? shown.body}</pre>
-        )}
+      <div class="server-preview-body">
+        <Switch fallback={<pre class="server-preview-text">{text()}</pre>}>
+          <Match when={error()}><pre class="server-preview-text danger-text">{error()}</pre></Match>
+          <Match when={!shown()}><pre class="server-preview-text muted">Starting the app…</pre></Match>
+          <Match when={shown()?.doc != null}>
+            <iframe
+              ref={frame}
+              class="preview-frame"
+              title="Preview"
+              // No allow-same-origin: the page can't reach Runverse's cookies or storage.
+              sandbox="allow-scripts allow-modals allow-forms allow-popups"
+              srcdoc={shown()?.doc ?? ''}
+            />
+          </Match>
+        </Switch>
       </div>
     </div>
   );
-});
-
-function prettyJson(text: string) {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
 }

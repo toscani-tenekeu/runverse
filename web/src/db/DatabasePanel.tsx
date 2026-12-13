@@ -1,15 +1,11 @@
 // The Databases view: the workspace's database engines, their connection details, and a workbench for each.
-import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
-import { Database, FileCode2, Loader2, MoreHorizontal, Play, Plus, RotateCcw, Square, Trash2, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { cn } from '@/lib/utils';
+import { createAsync, revalidate } from '@solidjs/router';
+import { DatabaseIcon, FileCode2Icon, MoreHorizontalIcon, PlayIcon, PlusIcon, RotateCcwIcon, SquareIcon, Trash2Icon, XIcon } from 'lucide-solid';
+import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
+import { Button, CopyButton, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Tooltip, toast } from '@/components/ui';
 import { dbApi, type EngineId, type EngineState, type Overview } from './api';
-import { busy, ConfirmTyped, ENGINE_BLURB, ENGINE_NAMES, EngineLogo, IconButton, Modal, StatusBadge } from './ui';
+import { overviewQuery, settle } from './queries';
+import { busy, ConfirmTyped, DbModal, ENGINE_BLURB, ENGINE_NAMES, EngineLogo, IconButton, iconButtonClass, Spinner, StatusBadge } from './ui';
 import { ConnectionView } from './ConnectionView';
 import { SqlWorkbench } from './SqlWorkbench';
 import { MongoWorkbench } from './MongoWorkbench';
@@ -28,208 +24,233 @@ export interface DatabasePanelProps {
 
 const ORDER: EngineId[] = ['mariadb', 'postgres', 'mongo', 'redis', 'sqlite'];
 
-export function DatabasePanel({ workspaceId, framework, onClose, onInsertEnv, onRunInTerminal }: DatabasePanelProps) {
-  const api = useMemo(() => dbApi(workspaceId), [workspaceId]);
-  const qc = useQueryClient();
-  const key = ['db', workspaceId];
-  const overview = useQuery({
-    queryKey: key, queryFn: api.overview,
-    refetchInterval: q => ((q.state.data as Overview | undefined)?.engines.some(e => busy(e.status)) ? 1500 : 10_000),
+export function DatabasePanel(props: DatabasePanelProps) {
+  const api = () => dbApi(props.workspaceId);
+  const overview = createAsync(() => settle(overviewQuery(props.workspaceId)));
+  const data = () => overview()?.value;
+  const engines = () => data()?.engines ?? [];
+  const [selected, setSelected] = createSignal<EngineId | null>(null);
+  const [envOpen, setEnvOpen] = createSignal(false);
+  const [removing, setRemoving] = createSignal<EngineState | null>(null);
+  const [adding, setAdding] = createSignal<EngineId | null>(null);
+  const [acting, setActing] = createSignal(false);
+  const current = createMemo(() => engines().find(e => e.engine === selected()) ?? engines()[0]);
+  const missing = () => ORDER.filter(e => !engines().some(x => x.engine === e));
+  const isLaravel = () => props.framework === 'laravel';
+  const refresh = () => revalidate(overviewQuery.keyFor(props.workspaceId));
+
+  // Poll: quickly while an engine is starting or stopping, slowly otherwise.
+  let timer: number | undefined;
+  const tick = () => {
+    timer = window.setTimeout(() => { void refresh(); tick(); }, engines().some(e => busy(e.status)) ? 1500 : 10_000);
+  };
+  onMount(() => {
+    tick();
+    // Opening the panel starts the databases of a workspace that was idle.
+    api().startAll().then(() => refresh()).catch(() => {});
   });
-  const engines = overview.data?.engines ?? [];
-  const [selected, setSelected] = useState<EngineId | null>(null);
-  const [envOpen, setEnvOpen] = useState(false);
-  const [removing, setRemoving] = useState<EngineState | null>(null);
-  const current = engines.find(e => e.engine === selected) ?? engines[0];
+  onCleanup(() => clearTimeout(timer));
 
-  // Opening the panel starts the databases of a workspace that was idle.
-  useEffect(() => { api.startAll().then(() => qc.invalidateQueries({ queryKey: key })).catch(() => {}); }, [api]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const refresh = () => qc.invalidateQueries({ queryKey: key });
-  const add = useMutation({
-    mutationFn: (e: EngineId) => api.add(e),
-    onSuccess: (_d, e) => { setSelected(e); toast.success(`${ENGINE_NAMES[e]} added${e === 'sqlite' ? '' : ': starting'}`); refresh(); },
-    onError: e => toast.error(e.message),
-  });
-  const action = useMutation({
-    mutationFn: ({ e, a }: { e: EngineId; a: 'start' | 'stop' | 'restart' }) => api.action(e, a),
-    onSuccess: refresh,
-    onError: e => toast.error(e.message),
-  });
-
-  const missing = ORDER.filter(e => !engines.some(x => x.engine === e));
-  const isLaravel = framework === 'laravel';
-
-  const addMenu = (trigger: React.ReactNode) => (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-72">
-        <DropdownMenuLabel className="text-helper text-xs font-normal">One of each per workspace</DropdownMenuLabel>
-        {missing.map(e => (
-          <DropdownMenuItem key={e} onSelect={() => add.mutate(e)} className="items-start gap-2.5 py-2">
-            <EngineLogo engine={e} className="size-7" />
-            <span className="grid gap-0.5"><span className="text-[13px] font-medium">{ENGINE_NAMES[e]}</span><span className="text-helper text-xs leading-snug">{ENGINE_BLURB[e]}</span></span>
-          </DropdownMenuItem>
-        ))}
-        {!missing.length && <DropdownMenuItem disabled>Every engine is already here</DropdownMenuItem>}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  const add = async (e: EngineId) => {
+    setAdding(e);
+    try {
+      await api().add(e);
+      setSelected(e);
+      toast.success(`${ENGINE_NAMES[e]} added${e === 'sqlite' ? '' : ': starting'}`);
+      void refresh();
+    } catch (err) { toast.error((err as Error).message); } finally { setAdding(null); }
+  };
+  const action = async (e: EngineId, a: 'start' | 'stop' | 'restart') => {
+    setActing(true);
+    try { await api().action(e, a); void refresh(); } catch (err) { toast.error((err as Error).message); } finally { setActing(false); }
+  };
+  const insertEnv = async () => {
+    const d = data();
+    if (!d) return;
+    try {
+      if (props.onInsertEnv) props.onInsertEnv(d.dotenv);
+      else await api().applyEnv('.env');
+      toast.success('Connection settings are in .env');
+      setEnvOpen(false);
+    } catch (e) { toast.error((e as Error).message); }
+  };
 
   return (
-    <div className="bg-background flex h-full min-h-0" aria-label="Databases">
-      <aside className="bg-chrome flex w-64 shrink-0 flex-col border-r">
-        <div className="flex h-9 shrink-0 items-center gap-1 pr-1.5 pl-3">
-          <span className="lp-label flex-1">Databases</span>
-          {addMenu(<span><IconButton label="Add a database" disabled={!missing.length || add.isPending}>{add.isPending ? <Loader2 className="animate-spin" /> : <Plus />}</IconButton></span>)}
-          <IconButton label="Close databases" onClick={onClose}><X /></IconButton>
+    <div class="db-panel" aria-label="Databases">
+      <aside class="db-rail">
+        <div class="db-rail-head">
+          <span class="lp-label db-grow">Databases</span>
+          <Menu>
+            <Tooltip content="Add a database">
+              <MenuTrigger class={iconButtonClass()} aria-label="Add a database" disabled={!missing().length || !!adding()}>
+                <Show when={adding()} fallback={<PlusIcon />}><Spinner /></Show>
+              </MenuTrigger>
+            </Tooltip>
+            <MenuContent class="db-add-menu">
+              <MenuLabel>One of each per workspace</MenuLabel>
+              <For each={missing()} fallback={<MenuItem disabled>Every engine is already here</MenuItem>}>
+                {e => (
+                  <MenuItem onSelect={() => void add(e)} class="db-add-item">
+                    <EngineLogo engine={e} size="sm" />
+                    <span class="db-add-text"><span class="db-add-name">{ENGINE_NAMES[e]}</span><span class="helper">{ENGINE_BLURB[e]}</span></span>
+                  </MenuItem>
+                )}
+              </For>
+            </MenuContent>
+          </Menu>
+          <IconButton label="Close databases" onClick={() => props.onClose()}><XIcon /></IconButton>
         </div>
-        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Connections">
-          {overview.isLoading && <p className="text-helper flex items-center gap-2 px-2 py-3 text-xs"><Loader2 className="size-3.5 animate-spin" />Loading…</p>}
-          {engines.map(e => (
-            <button
-              key={e.engine} type="button" onClick={() => setSelected(e.engine)} aria-current={current?.engine === e.engine}
-              className={cn(
-                'mb-1 flex w-full items-center gap-2.5 rounded-(--r-md) border border-transparent px-2 py-2 text-left transition-colors',
-                current?.engine === e.engine ? 'bg-background border-border' : 'hover:bg-layer-hover',
-              )}
-            >
-              <EngineLogo engine={e.engine} />
-              <span className="grid min-w-0 flex-1 gap-0.5">
-                <span className="truncate text-[13px] font-semibold">{e.name}</span>
-                <StatusBadge status={e.status} />
-              </span>
-            </button>
-          ))}
-          {!overview.isLoading && !engines.length && <p className="text-helper px-2 py-3 text-xs leading-relaxed">No database yet. Add one to get a ready-to-use server inside this workspace.</p>}
+        <nav class="db-rail-list" aria-label="Connections">
+          <Show when={!overview()}><p class="db-loading db-pad-sm"><Spinner />Loading…</p></Show>
+          <For each={engines()}>
+            {e => (
+              <button type="button" onClick={() => setSelected(e.engine)} aria-current={current()?.engine === e.engine}
+                class="db-engine" classList={{ 'is-active': current()?.engine === e.engine }}>
+                <EngineLogo engine={e.engine} />
+                <span class="db-engine-text">
+                  <span class="db-engine-name truncate">{e.name}</span>
+                  <StatusBadge status={e.status} />
+                </span>
+              </button>
+            )}
+          </For>
+          <Show when={overview() && !engines().length}>
+            <p class="db-hint db-pad-sm">No database yet. Add one to get a ready-to-use server inside this workspace.</p>
+          </Show>
         </nav>
-        <div className="grid shrink-0 gap-1.5 border-t p-2">
-          <Button variant="outline" size="sm" className="justify-start text-xs" disabled={!engines.length} onClick={() => setEnvOpen(true)}><FileCode2 />Connection settings for .env</Button>
+        <div class="db-rail-foot">
+          <Button variant="outline" size="sm" class="db-env-button" disabled={!engines().length} onClick={() => setEnvOpen(true)}>
+            <FileCode2Icon />Connection settings for .env
+          </Button>
         </div>
       </aside>
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        {overview.error && <p className="text-destructive p-4 text-xs">{(overview.error as Error).message}</p>}
-        {overview.data && !overview.data.docker && (
-          <p className="text-warn border-b px-4 py-2 text-xs">Docker is not reachable from the API, so database servers can't start. SQLite still works.</p>
-        )}
-        {!current && !overview.isLoading && (
-          <Welcome missing={missing} pending={add.isPending ? add.variables ?? null : null} onAdd={e => add.mutate(e)} />
-        )}
-        {current && (
-          <>
-            <header className="flex h-12 shrink-0 items-center gap-3 border-b px-4">
-              <EngineLogo engine={current.engine} />
-              <div className="grid min-w-0 gap-0.5">
-                <h2 className="truncate text-(length:--fs-md) leading-tight font-semibold">{current.name}</h2>
-                <span className="text-helper truncate text-xs">{current.engine === 'sqlite' ? current.info.database : `${current.info.host}:${current.info.port} on the workspace network`}</span>
+      <main class="db-main">
+        <Show when={overview()?.error}>{err => <p class="db-error db-pad">{err().message}</p>}</Show>
+        <Show when={data() && !data()!.docker}>
+          <p class="db-docker-warning">Docker is not reachable from the API, so database servers can't start. SQLite still works.</p>
+        </Show>
+        <Show when={!current() && overview()}>
+          <Welcome missing={missing()} pending={adding()} onAdd={e => void add(e)} />
+        </Show>
+        <Show when={current()}>
+          {cur => (
+            <>
+              <header class="db-header">
+                <EngineLogo engine={cur().engine} />
+                <div class="db-header-text">
+                  <h2 class="db-title truncate">{cur().name}</h2>
+                  <span class="db-hint truncate">{cur().engine === 'sqlite' ? cur().info.database : `${cur().info.host}:${cur().info.port} on the workspace network`}</span>
+                </div>
+                <StatusBadge status={cur().status} class="db-header-status" />
+                <span class="db-spacer" />
+                <Show when={cur().engine !== 'sqlite' && (cur().status === 'stopped' || cur().status === 'error')}>
+                  <Button size="sm" onClick={() => void action(cur().engine, 'start')} disabled={acting()}><PlayIcon />Start</Button>
+                </Show>
+                <Menu placement="bottom-end">
+                  <Tooltip content="More actions"><MenuTrigger class={iconButtonClass()} aria-label="More actions"><MoreHorizontalIcon /></MenuTrigger></Tooltip>
+                  <MenuContent class="db-menu-wide">
+                    <Show when={cur().engine !== 'sqlite'}>
+                      <MenuItem disabled={cur().status !== 'stopped' && cur().status !== 'error'} onSelect={() => void action(cur().engine, 'start')}><PlayIcon />Start</MenuItem>
+                      <MenuItem disabled={cur().status !== 'running'} onSelect={() => void action(cur().engine, 'restart')}><RotateCcwIcon />Restart</MenuItem>
+                      <MenuItem disabled={cur().status !== 'running'} onSelect={() => void action(cur().engine, 'stop')}><SquareIcon />Stop</MenuItem>
+                      <MenuSeparator />
+                    </Show>
+                    <MenuItem danger onSelect={() => setRemoving(cur())}><Trash2Icon />Remove {cur().name}…</MenuItem>
+                  </MenuContent>
+                </Menu>
+              </header>
+              <div class="db-fill">
+                <Show
+                  when={cur().status === 'running' && cur().engine}
+                  keyed
+                  fallback={<ConnectionView state={cur()} workspaceId={props.workspaceId} onStart={() => void action(cur().engine, 'start')} onShowEnv={() => setEnvOpen(true)} />}
+                >
+                  {engine => (
+                    <Switch>
+                      <Match when={engine === 'mongo'}>
+                        <MongoWorkbench state={cur()} workspaceId={props.workspaceId} isLaravel={isLaravel()} onRunInTerminal={props.onRunInTerminal} onShowEnv={() => setEnvOpen(true)} />
+                      </Match>
+                      <Match when={engine === 'redis'}>
+                        <RedisWorkbench state={cur()} workspaceId={props.workspaceId} isLaravel={isLaravel()} onRunInTerminal={props.onRunInTerminal} onShowEnv={() => setEnvOpen(true)} />
+                      </Match>
+                      <Match when={engine === 'mariadb' || engine === 'postgres' || engine === 'sqlite' ? engine : null}>
+                        {sql => (
+                          <SqlWorkbench engine={sql()} state={cur()} workspaceId={props.workspaceId} isLaravel={isLaravel()} onRunInTerminal={props.onRunInTerminal} onShowEnv={() => setEnvOpen(true)} />
+                        )}
+                      </Match>
+                    </Switch>
+                  )}
+                </Show>
               </div>
-              <StatusBadge status={current.status} className="ml-2" />
-              <span className="flex-1" />
-              {current.engine !== 'sqlite' && (current.status === 'stopped' || current.status === 'error') && (
-                <Button size="sm" onClick={() => action.mutate({ e: current.engine, a: 'start' })} disabled={action.isPending}><Play />Start</Button>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><span><IconButton label="More actions"><MoreHorizontal /></IconButton></span></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52">
-                  {current.engine !== 'sqlite' && <>
-                    <DropdownMenuItem disabled={current.status !== 'stopped' && current.status !== 'error'} onSelect={() => action.mutate({ e: current.engine, a: 'start' })}><Play />Start</DropdownMenuItem>
-                    <DropdownMenuItem disabled={current.status !== 'running'} onSelect={() => action.mutate({ e: current.engine, a: 'restart' })}><RotateCcw />Restart</DropdownMenuItem>
-                    <DropdownMenuItem disabled={current.status !== 'running'} onSelect={() => action.mutate({ e: current.engine, a: 'stop' })}><Square />Stop</DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>}
-                  <DropdownMenuItem variant="destructive" onSelect={() => setRemoving(current)}><Trash2 />Remove {current.name}…</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </header>
-            <div className="min-h-0 flex-1">
-              {current.status === 'running'
-                ? <Workbench state={current} workspaceId={workspaceId} isLaravel={isLaravel} onRunInTerminal={onRunInTerminal} onShowEnv={() => setEnvOpen(true)} />
-                : <ConnectionView state={current} api={api} onStart={() => action.mutate({ e: current.engine, a: 'start' })} onShowEnv={() => setEnvOpen(true)} />}
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </Show>
       </main>
 
-      {envOpen && overview.data && (
-        <EnvDialog
-          overview={overview.data} onClose={() => setEnvOpen(false)}
-          onInsert={async () => {
-            try {
-              if (onInsertEnv) onInsertEnv(overview.data!.dotenv);
-              else await api.applyEnv('.env');
-              toast.success('Connection settings are in .env');
-              setEnvOpen(false);
-            } catch (e) { toast.error((e as Error).message); }
-          }}
-        />
-      )}
-      {removing && (
-        <ConfirmTyped
-          title={`Remove ${removing.name}?`}
-          message={removing.engine === 'sqlite'
-            ? `This deletes ${removing.info.database} with all its tables. It can't be undone.`
-            : `This deletes the ${removing.name} server of this workspace and every database in it. It can't be undone.`}
-          word={removing.engine} action={`Remove ${removing.name}`}
-          onConfirm={async () => { await api.remove(removing.engine); toast.success(`${removing.name} removed`); setSelected(null); await refresh(); }}
-          onClose={() => setRemoving(null)}
-        />
-      )}
+      <Show when={envOpen() && data()}>
+        {d => <EnvDialog overview={d()} onClose={() => setEnvOpen(false)} onInsert={() => void insertEnv()} />}
+      </Show>
+      <Show when={removing()}>
+        {r => (
+          <ConfirmTyped
+            title={`Remove ${r().name}?`}
+            message={r().engine === 'sqlite'
+              ? `This deletes ${r().info.database} with all its tables. It can't be undone.`
+              : `This deletes the ${r().name} server of this workspace and every database in it. It can't be undone.`}
+            word={r().engine} action={`Remove ${r().name}`}
+            onConfirm={async () => { const x = r(); await api().remove(x.engine); toast.success(`${x.name} removed`); setSelected(null); await refresh(); }}
+            onClose={() => setRemoving(null)}
+          />
+        )}
+      </Show>
     </div>
   );
 }
 
-function Welcome({ missing, pending, onAdd }: { missing: EngineId[]; pending: EngineId | null; onAdd: (e: EngineId) => void }) {
+function Welcome(props: { missing: EngineId[]; pending: EngineId | null; onAdd: (e: EngineId) => void }) {
   return (
-    <div className="mx-auto grid w-full max-w-3xl content-start gap-5 overflow-y-auto p-8">
-      <div className="grid gap-1.5">
-        <Database className="text-brand size-7" />
-        <h2 className="text-(length:--fs-xl) font-semibold">Databases for this workspace</h2>
-        <p className="text-muted-foreground max-w-xl text-[13px] leading-relaxed">
-          Each one runs next to your code, reachable by its name (<code className="font-mono">mariadb</code>, <code className="font-mono">postgres</code>, <code className="font-mono">mongo</code>, <code className="font-mono">redis</code>)
+    <div class="db-welcome">
+      <div class="db-welcome-intro">
+        <DatabaseIcon class="db-welcome-icon" />
+        <h2 class="db-welcome-title">Databases for this workspace</h2>
+        <p class="db-welcome-text">
+          Each one runs next to your code, reachable by its name (<code>mariadb</code>, <code>postgres</code>, <code>mongo</code>, <code>redis</code>)
           with a generated password. Nothing is exposed to the internet. Browse and edit data here, run queries, and fill tables with realistic test data.
         </p>
       </div>
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        {missing.map(e => (
-          <div key={e} className="bg-layer flex items-start gap-3 rounded-(--r) border p-4">
-            <EngineLogo engine={e} className="size-10" />
-            <div className="grid min-w-0 flex-1 gap-1">
-              <span className="text-[14px] font-semibold">{ENGINE_NAMES[e]}</span>
-              <span className="text-muted-foreground text-xs leading-snug">{ENGINE_BLURB[e]}</span>
-              <Button size="sm" variant="outline" className="mt-1.5 w-fit" disabled={!!pending} onClick={() => onAdd(e)}>
-                {pending === e ? <Loader2 className="animate-spin" /> : <Plus />}Add {ENGINE_NAMES[e]}
-              </Button>
+      <div class="db-welcome-grid">
+        <For each={props.missing}>
+          {e => (
+            <div class="db-welcome-card">
+              <EngineLogo engine={e} size="lg" />
+              <div class="db-welcome-card-text">
+                <span class="db-welcome-name">{ENGINE_NAMES[e]}</span>
+                <span class="muted db-xs">{ENGINE_BLURB[e]}</span>
+                <Button size="sm" variant="outline" class="db-fit" disabled={!!props.pending} onClick={() => props.onAdd(e)}>
+                  <Show when={props.pending === e} fallback={<PlusIcon />}><Spinner /></Show>Add {ENGINE_NAMES[e]}
+                </Button>
+              </div>
             </div>
-          </div>
-        ))}
+          )}
+        </For>
       </div>
     </div>
   );
 }
 
-function Workbench({ state, workspaceId, isLaravel, onRunInTerminal, onShowEnv }: {
-  state: EngineState; workspaceId: string; isLaravel: boolean; onRunInTerminal?: (c: string) => void; onShowEnv: () => void;
-}) {
-  const common = { state, workspaceId, isLaravel, onRunInTerminal, onShowEnv };
-  if (state.engine === 'mongo') return <MongoWorkbench key={state.engine} {...common} />;
-  if (state.engine === 'redis') return <RedisWorkbench key={state.engine} {...common} />;
-  return <SqlWorkbench key={state.engine} {...common} engine={state.engine} />;
-}
-
-function EnvDialog({ overview, onClose, onInsert }: { overview: Overview; onClose: () => void; onInsert: () => void }) {
-  const [copied, setCopied] = useState(false);
+function EnvDialog(props: { overview: Overview; onClose: () => void; onInsert: () => void }) {
   return (
-    <Modal
-      title="Connection settings" wide onClose={onClose}
+    <DbModal
+      title="Connection settings" wide onClose={props.onClose}
       description="Laravel reads DB_*, Django and Prisma DATABASE_URL, Node apps MONGO_URL and REDIS_URL. Inserting replaces these keys in .env and keeps everything else."
       footer={<>
-        <Button variant="ghost" size="sm" onClick={() => navigator.clipboard?.writeText(overview.dotenv).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>{copied ? 'Copied' : 'Copy'}</Button>
-        <Button size="sm" onClick={onInsert}><FileCode2 />Insert into .env</Button>
+        <CopyButton text={props.overview.dotenv} />
+        <Button size="sm" onClick={() => props.onInsert()}><FileCode2Icon />Insert into .env</Button>
       </>}
     >
-      <pre className="bg-layer max-h-80 overflow-auto rounded-(--r-md) border p-3 font-mono text-[12px] leading-relaxed">{overview.dotenv}</pre>
-      <p className="text-helper text-xs">The workspace shell also loads these as environment variables from <code className="font-mono">/workspace/.runverse/env.sh</code>.</p>
-    </Modal>
+      <pre class="db-code is-env">{props.overview.dotenv}</pre>
+      <p class="db-hint">The workspace shell also loads these as environment variables from <code>/workspace/.runverse/env.sh</code>.</p>
+    </DbModal>
   );
 }

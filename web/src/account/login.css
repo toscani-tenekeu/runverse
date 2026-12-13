@@ -1,0 +1,16 @@
+/* Sign-in page (Login.tsx). */
+.login {
+  display: flex; align-items: center; justify-content: center; height: 100svh; overflow-y: auto; padding: var(--sp-5);
+  background: var(--chrome);
+}
+.login-card {
+  display: grid; gap: 20px; width: 100%; max-width: 384px; padding: var(--sp-5);
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
+}
+.login-intro { display: grid; gap: 6px; }
+.login-intro h1 { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+.login-intro p { margin: 0; font-size: var(--fs-xs); line-height: 1.6; color: var(--text-muted); }
+.login-intro code { font-family: var(--mono); }
+.login-form { display: grid; gap: var(--sp-3); }
+.login-field { display: grid; gap: 6px; }
+.login-error { min-height: 16px; margin: 0; font-size: var(--fs-xs); color: var(--bad); }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cut a Runverse release: bump VERSION (and the package.json files), add a CHANGELOG.md
+# Cut a Runverse release: bump VERSION (and server/Cargo.toml, web/package.json), add a CHANGELOG.md
 # section from the pull requests merged since the last tag, commit, tag vX.Y.Z, push,
 # and create the GitHub release with that section as its notes.
 #
@@ -97,7 +97,7 @@ echo "------------------------------"
 if $DRY; then
   cat <<EOF
 Dry run: nothing was changed. A real run would:
-  - write $NEXT to VERSION, api/package.json and web/package.json
+  - write $NEXT to VERSION, server/Cargo.toml, server/Cargo.lock and web/package.json
   - add the section above to CHANGELOG.md
   - commit "Release $NEXT" and tag $TAG
   - git push origin main $TAG
@@ -108,10 +108,15 @@ fi
 
 # 4. Bump, changelog, commit, tag, push, GitHub release.
 echo "$NEXT" > VERSION
-for f in api/package.json web/package.json; do
+for f in web/package.json; do
   sed -i -E "0,/\"version\": *\"[^\"]*\"/s//\"version\": \"$NEXT\"/" "$f"
   grep -q "\"version\": \"$NEXT\"" "$f" || { echo "Error: no version field in $f" >&2; exit 1; }
 done
+# The server crate: its own version line, and its entry in Cargo.lock.
+sed -i -E "0,/^version = \"[^\"]*\"/s//version = \"$NEXT\"/" server/Cargo.toml
+grep -q "^version = \"$NEXT\"" server/Cargo.toml || { echo "Error: no version field in server/Cargo.toml" >&2; exit 1; }
+sed -i -E "/^name = \"runverse-server\"$/{n;s/^version = \"[^\"]*\"/version = \"$NEXT\"/}" server/Cargo.lock
+grep -A1 '^name = "runverse-server"$' server/Cargo.lock | grep -q "^version = \"$NEXT\"" || { echo "Error: no runverse-server entry in server/Cargo.lock" >&2; exit 1; }
 # New section goes above the first existing "## " heading.
 awk -v head="$SECTION" -v notes="$NOTES" '
   !done && /^## / { print head; print ""; while ((getline l < notes) > 0) print l; done = 1 }
@@ -119,7 +124,7 @@ awk -v head="$SECTION" -v notes="$NOTES" '
   END { if (!done) { print ""; print head; print ""; while ((getline l < notes) > 0) print l } }
 ' CHANGELOG.md > CHANGELOG.md.new && mv CHANGELOG.md.new CHANGELOG.md
 
-git add VERSION api/package.json web/package.json CHANGELOG.md
+git add VERSION server/Cargo.toml server/Cargo.lock web/package.json CHANGELOG.md
 git commit -q -m "Release $NEXT" -m "$TRAILER"
 git tag -a "$TAG" -m "Runverse $NEXT"
 git push -q origin main "$TAG"

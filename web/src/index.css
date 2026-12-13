@@ -1,17 +1,14 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-/* The landing page's fonts (OFL), bundled: no font CDN at runtime. */
+/* Runverse editor: design tokens, base styles and shared helpers. One CSS approach for the whole app:
+   plain CSS with semantic class names and the CSS variables below (no utility framework).
+   Component styles live next to their components (components/ui/ui.css, workbench/workbench.css,
+   and one CSS file per screen owned by its feature). */
 @import "@fontsource-variable/familjen-grotesk";
 @import "@fontsource-variable/jetbrains-mono";
 
-/* Light/dark follows data-theme on <html> (set before first paint in index.html, shared with the landing page). */
-@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
-
-/* ==== litePanel design tokens ==================================================
-   Ported from litePanel (docs/DESIGN.md, web/src/style.css). Flat surfaces told apart by a fill and
-   a 1px border; no shadows, gradients or blur; brand blue marks active things.
-   Two litePanel names clash with shadcn's: litePanel --muted is --text-muted here, --accent is
-   --accent-fill. The shadcn/Tailwind variables further down are mapped onto these tokens. */
+/* ==== litePanel design tokens (ported from web/src/index.css) ==================
+   Flat surfaces told apart by a fill and a 1px border; no shadows, gradients or blur;
+   brand blue marks active things. Light/dark follows data-theme on <html> (index.html sets it before
+   first paint, shared with the landing page). */
 :root {
   /* surfaces and text */
   --bg: #ffffff;
@@ -138,165 +135,65 @@
   color-scheme: dark;
 }
 
-/* ==== shadcn/Tailwind theme, mapped onto the tokens ============================== */
+/* Workbench surfaces: the code and the terminal sit on --bg, panels around them on --layer. */
 :root,
 [data-theme="dark"] {
-  --radius: var(--r-md);
-  --background: var(--bg);
-  --foreground: var(--text);
-  --card: var(--layer);
-  --card-foreground: var(--text);
-  --popover: var(--layer);
-  --popover-foreground: var(--text);
-  --primary: var(--brand);
-  --primary-foreground: var(--on-brand);
-  --secondary: var(--layer);
-  --secondary-foreground: var(--text);
-  --muted: var(--layer);
-  --muted-foreground: var(--text-muted);
-  --accent: var(--layer-hover);
-  --accent-foreground: var(--text);
-  --destructive: var(--bad);
-  --input: var(--border-strong);
-  --ring: var(--focus);
-  /* Workbench surfaces: the code and the terminal sit on --bg, panels around them on --layer. */
   --chrome: var(--layer);
   --chrome-2: var(--bg);
+  --popover: var(--layer);
+  --radius: var(--r-md);
 }
 
-@theme inline {
-  --font-sans: var(--sans);
-  --font-mono: var(--mono);
-  --radius-xs: var(--r-xs);
-  --radius-sm: var(--r-sm);
-  --radius-md: var(--r-md);
-  --radius-lg: var(--r);
-  --radius-xl: var(--r-lg);
-  /* Flat: no shadow anywhere, layers are told apart by a fill and a border. */
-  --shadow-2xs: none;
-  --shadow-xs: none;
-  --shadow-sm: none;
-  --shadow: none;
-  --shadow-md: none;
-  --shadow-lg: none;
-  --shadow-xl: none;
-  --shadow-2xl: none;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chrome: var(--chrome);
-  --color-chrome-2: var(--chrome-2);
-  --color-ok: var(--ok);
-  --color-warn: var(--warn);
-  --color-warn-fill: var(--warn-fill);
-  --color-neutral: var(--neutral);
-  --color-layer: var(--layer);
-  --color-layer-2: var(--layer-2);
-  --color-layer-hover: var(--layer-hover);
-  --color-border-strong: var(--border-strong);
-  --color-helper: var(--helper);
-  --color-brand: var(--brand);
-  --color-brand-hover: var(--brand-hover);
-  --color-brand-soft: var(--brand-soft);
-  --color-link: var(--link);
-  --color-overlay: var(--overlay);
-  --text-2xs: var(--fs-2xs);
-  --text-xs: var(--fs-xs);
-  --text-sm: var(--fs-sm);
-  --text-base: var(--fs-base);
+/* ==== base ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; border: 0 solid var(--border); }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: var(--fs-sm);
+  line-height: 1.43;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure, pre { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; padding: 0; cursor: pointer; }
+button:disabled { cursor: default; }
+img, svg { display: block; }
+a { color: inherit; text-decoration: none; }
+code, kbd, pre, samp, .mono { font-family: var(--mono); }
+/* Code shows the characters as typed: JetBrains Mono would join "=>", "!=" and the like. */
+code, kbd, pre, samp, .mono, .cm-scroller, .xterm { font-variant-ligatures: none; }
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+::placeholder { color: var(--text-muted); opacity: 1; }
+/* Carbon-like outline icons: lucide drawn with a thinner stroke. */
+.lucide { stroke-width: 1.6; flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  html,
-  body,
-  #root {
-    height: 100%;
-  }
-  body {
-    @apply bg-background text-foreground overflow-hidden antialiased;
-    font-family: var(--sans);
-    font-size: var(--fs-sm);
-    line-height: 1.43;
-  }
-  /* Code shows the characters as typed: JetBrains Mono would join "=>", "!=" and the like. */
-  code,
-  kbd,
-  pre,
-  samp,
-  .font-mono,
-  .cm-scroller,
-  .xterm {
-    font-variant-ligatures: none;
-  }
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
-  }
-  /* Carbon-like outline icons: lucide drawn with a thinner stroke. */
-  .lucide {
-    stroke-width: 1.6;
-  }
-  :focus-visible {
-    outline-color: var(--focus);
-  }
-  a {
-    text-decoration: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      transition-duration: 0.01ms !important;
-    }
-  }
+/* ==== shared helpers ============================================================ */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;
 }
-
-/* Quiet motion: overlays fade, they never zoom or slide (the tw-animate classes still set the fade). */
-[data-state] {
-  --tw-enter-scale: 1 !important;
-  --tw-exit-scale: 1 !important;
-  --tw-enter-translate-x: 0 !important;
-  --tw-enter-translate-y: 0 !important;
-  --tw-exit-translate-x: 0 !important;
-  --tw-exit-translate-y: 0 !important;
-}
-
-/* CodeMirror fills its pane. */
-.cm-host {
-  height: 100%;
-  min-height: 0;
-}
-.cm-host .cm-editor {
-  height: 100%;
-}
+.muted { color: var(--text-muted); }
+.helper { color: var(--helper); }
+.danger-text { color: var(--bad); }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.spin { animation: rv-spin 1s linear infinite; }
+@keyframes rv-spin { to { transform: rotate(360deg); } }
+@keyframes rv-fade-in { from { opacity: 0; } }
+@keyframes rv-fade-out { to { opacity: 0; } }
 
 /* Status: a dot, then the word. */
 .lp-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  flex-shrink: 0;
-  border-radius: var(--r-full);
-  background: var(--neutral);
+  display: inline-block; width: 8px; height: 8px; flex-shrink: 0;
+  border-radius: var(--r-full); background: var(--neutral);
 }
 .lp-dot.ok { background: var(--ok); }
 .lp-dot.bad { background: var(--bad); }
@@ -304,19 +201,14 @@
 .lp-dot.busy { background: var(--brand); }
 
 /* Panel headers: a small label, like litePanel's rail titles. */
-.lp-label {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--text-muted);
-}
+.lp-label { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.02em; color: var(--text-muted); }
 
-/* Resize handles: a 1px line that turns brand blue while it is hovered or dragged. */
-[data-slot="resizable-handle"] {
-  transition: background-color var(--fast) var(--ease);
-}
-[data-slot="resizable-handle"]:hover,
-[data-slot="resizable-handle"][data-separator="active"],
-[data-slot="resizable-handle"][data-separator="hover"] {
-  background: var(--brand);
+/* CodeMirror fills its pane. */
+.cm-host { height: 100%; min-height: 0; }
+.cm-host .cm-editor { height: 100%; }
+
+/* The Cloudflare Turnstile box (limits/client.ts), shown only when Cloudflare wants an interaction. */
+.turnstile-box {
+  position: fixed; right: 16px; bottom: 16px; z-index: 60; padding: 8px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
 }

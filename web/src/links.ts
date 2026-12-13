@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { createRoot, createSignal } from 'solid-js';
 import { load, save } from './storage';
 
 // Share links created from this browser. The token is what allows deleting a link early; for a project
@@ -35,13 +35,11 @@ export function forgetLink(id: string) {
 
 export const linkUrl = (id: string) => `${location.origin}/s/${id}`;
 
-export function useSharedLinks() {
-  const [links, setLinks] = useState(active);
-  const refresh = useCallback(() => setLinks(active()), []);
-  useEffect(() => {
-    addEventListener(EVENT, refresh);
-    addEventListener('storage', refresh);
-    return () => { removeEventListener(EVENT, refresh); removeEventListener('storage', refresh); };
-  }, [refresh]);
+/** The links of this browser, a signal that follows changes in this tab and others: `sharedLinks()`. */
+export const sharedLinks = createRoot(() => {
+  const [links, setLinks] = createSignal(active());
+  const refresh = () => setLinks(active());
+  addEventListener(EVENT, refresh);
+  addEventListener('storage', refresh);
   return links;
-}
+});

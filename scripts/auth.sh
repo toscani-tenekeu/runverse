@@ -6,4 +6,4 @@
 #   ./scripts/auth.sh reset    generate and show a new password (also switches sign-in on)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-docker compose exec -T api node dist/auth-cli.js "$@"
+docker compose exec -T api runverse-server auth-cli "$@"

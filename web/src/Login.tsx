@@ -1,50 +1,52 @@
-import { useState, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { action, useSubmission } from '@solidjs/router';
+import { LoaderCircleIcon } from 'lucide-solid';
+import { createSignal, onMount, Show } from 'solid-js';
+import { Button } from '@/components/ui';
 import { signIn } from './api';
-import { Logo } from './Workspace';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Logo } from './workbench/chrome';
+import './account/login.css';
 
+// POST /api/auth/login sets the session cookie. A finished action revalidates every query, so the auth gate
+// (authQuery) reads the new session and the pages behind it load.
+const signInAction = action(async (form: FormData) => {
+  await signIn({ username: String(form.get('username') ?? ''), password: String(form.get('password') ?? '') });
+}, 'sign-in');
+
+/** The only page shown while sign-in is on and there is no session. */
 export function Login() {
-  const qc = useQueryClient();
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('');
-  const login = useMutation({
-    mutationFn: signIn,
-    onSuccess: () => qc.invalidateQueries(),
-  });
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!login.isPending) login.mutate({ username, password });
-  };
+  const submission = useSubmission(signInAction);
+  const [password, setPassword] = createSignal('');
+  let passwordField!: HTMLInputElement;
+  onMount(() => passwordField.focus());
 
   return (
-    <div className="bg-chrome flex h-svh items-center justify-center overflow-y-auto p-6">
-      <div className="bg-background grid w-full max-w-sm gap-5 rounded-lg border p-6 shadow-sm">
-        <span className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Logo /><span>runverse</span></span>
-        <div className="grid gap-1.5">
-          <h1 className="text-base font-semibold">Sign in</h1>
-          <p className="text-muted-foreground text-xs leading-relaxed">
-            Use the admin username and password shown when Runverse first started. Run <code className="font-mono">docker compose logs api</code> to
-            find them, or <code className="font-mono">./scripts/auth.sh reset</code> for a new password.
+    <div class="login">
+      <div class="login-card">
+        <span class="brand"><Logo /><span>runverse</span></span>
+        <div class="login-intro">
+          <h1>Sign in</h1>
+          <p>
+            Use the admin username and password shown when Runverse first started. Run <code>docker compose logs api</code> to
+            find them, or <code>./scripts/auth.sh reset</code> for a new password.
           </p>
         </div>
-        <form onSubmit={submit} className="grid gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor="login-user" className="text-xs">Username</Label>
-            <Input id="login-user" className="h-8" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" spellCheck={false} />
+        {/* A disabled submit button also blocks Enter, so there is never a second request in flight. */}
+        <form class="login-form" action={signInAction} method="post">
+          <div class="login-field">
+            <label class="field-label" for="login-user">Username</label>
+            <input id="login-user" name="username" class="field field-sm" value="admin" autocomplete="username" spellcheck={false} />
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="login-pass" className="text-xs">Password</Label>
-            <Input id="login-pass" className="h-8" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" autoFocus />
+          <div class="login-field">
+            <label class="field-label" for="login-pass">Password</label>
+            <input
+              id="login-pass" name="password" class="field field-sm" type="password" autocomplete="current-password"
+              ref={passwordField} value={password()} onInput={e => setPassword(e.currentTarget.value)}
+            />
           </div>
-          <p className="text-destructive min-h-4 text-xs" role="status">{login.error?.message ?? ''}</p>
-          <Button type="submit" size="sm" disabled={login.isPending || !password}>
-            {login.isPending && <Loader2 className="animate-spin" />}
-            {login.isPending ? 'Signing in…' : 'Sign in'}
+          <p class="login-error" role="status">{submission.error?.message ?? ''}</p>
+          <Button type="submit" size="sm" disabled={submission.pending || !password()}>
+            <Show when={submission.pending}><LoaderCircleIcon class="spin" /></Show>
+            {submission.pending ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>
       </div>

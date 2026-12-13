@@ -1,13 +1,12 @@
-import { useState, type FormEvent } from 'react';
-import { Download, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
+// Dialogs of the project screens: keep it longer, the recovery key, import a project, dev server settings.
+import { createSignal, For, Show } from 'solid-js';
+import { DownloadIcon, LoaderCircleIcon } from 'lucide-solid';
+import { Button, CopyButton, Modal, toast } from '@/components/ui';
+import { formatDate } from '@/lib/format';
+import { cx } from '@/lib/utils';
 import { linkUrl, rememberLink, updateLink } from '../links';
-import { CopyButton, Modal, formatDate } from '../Settings';
 import { claimWorkspace, extendWorkspace, saveDev, type DevInfo } from './api';
+import './project.css';
 
 const DAY = 86_400_000;
 
@@ -33,65 +32,62 @@ export function ago(at: number | undefined, now = Date.now()) {
   return 'Just now';
 }
 
+const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
 const CHOICES = [{ days: 1, label: '1 more day' }, { days: 7, label: '7 more days' }, { days: 30, label: 'As long as possible' }];
 
 /** Extend a project before it expires: a few more days, never past `maxDays` from today. */
-export function ExtendDialog({ id, expiresAt, maxDays, onClose, onExtended }: {
+export function ExtendDialog(props: {
   id: string; expiresAt: number; maxDays: number; onClose: () => void; onExtended: (expiresAt: number) => void;
 }) {
+  // The choices are worked out once, when the dialog opens.
   const now = Date.now();
-  const cap = now + maxDays * DAY;
-  const options = CHOICES.map(c => ({ ...c, until: Math.min(Math.max(expiresAt, now) + c.days * DAY, cap) }))
+  const cap = now + props.maxDays * DAY;
+  const options = CHOICES.map(c => ({ ...c, until: Math.min(Math.max(props.expiresAt, now) + c.days * DAY, cap) }))
     .filter((c, i, all) => all.findIndex(x => x.until === c.until) === i);
-  const [pick, setPick] = useState(() => options.find(o => o.until > expiresAt + 60_000)?.days ?? 0);
-  const [busy, setBusy] = useState(false);
-  const atMax = expiresAt >= cap - 60 * 60_000;
+  const gains = (until: number) => until > props.expiresAt + 60_000;
+  const [pick, setPick] = createSignal(options.find(o => gains(o.until))?.days ?? 0);
+  const [busy, setBusy] = createSignal(false);
+  const atMax = () => props.expiresAt >= cap - 60 * 60_000;
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
-    if (!pick || busy) return;
+    if (!pick() || busy()) return;
     setBusy(true);
     try {
-      const r = await extendWorkspace(id, pick);
-      updateLink(id, { expiresAt: r.expiresAt });
-      onExtended(r.expiresAt);
+      const r = await extendWorkspace(props.id, pick());
+      updateLink(props.id, { expiresAt: r.expiresAt });
+      props.onExtended(r.expiresAt);
       toast(`Kept until ${formatDate(r.expiresAt)}`);
-      onClose();
+      props.onClose();
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Could not extend it.');
+      toast(errorText(err, 'Could not extend it.'));
       setBusy(false);
     }
   };
 
   return (
     <Modal
-      title="Keep this project longer" onClose={onClose}
-      description={`The link works until ${formatDate(expiresAt)} (${timeLeft(expiresAt).toLowerCase()}). A project can be kept at most ${maxDays} days from today.`}
+      title="Keep this project longer" onClose={props.onClose}
+      description={`The link works until ${formatDate(props.expiresAt)} (${timeLeft(props.expiresAt).toLowerCase()}). A project can be kept at most ${props.maxDays} days from today.`}
       footer={<>
-        <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-        <Button size="sm" type="submit" form="rv-extend" disabled={!pick || busy || atMax}>{busy && <Loader2 className="animate-spin" />}Extend</Button>
+        <Button variant="outline" size="sm" onClick={props.onClose}>Cancel</Button>
+        <Button size="sm" type="submit" form="rv-extend" disabled={!pick() || busy() || atMax()}>
+          <Show when={busy()}><LoaderCircleIcon class="spin" /></Show>Extend
+        </Button>
       </>}
     >
-      {atMax ? (
-        <p className="text-muted-foreground text-sm">This project already lives as long as it can. Try again in a few days.</p>
-      ) : (
-        <form id="rv-extend" onSubmit={submit} className="grid gap-1.5" role="radiogroup" aria-label="How much longer">
-          {options.map(o => {
-            const gain = o.until > expiresAt + 60_000;
-            return (
-              <label
-                key={o.days}
-                className={cn('flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-[13px] transition-colors',
-                  pick === o.days ? 'border-brand bg-brand-soft' : 'hover:bg-layer-hover', !gain && 'pointer-events-none opacity-50')}
-              >
-                <input type="radio" name="days" className="accent-(--brand)" checked={pick === o.days} disabled={!gain} onChange={() => setPick(o.days)} />
-                <span className="flex-1 font-medium">{o.label}</span>
-                <span className="text-muted-foreground text-xs">until {formatDate(o.until)}</span>
-              </label>
-            );
-          })}
+      <Show when={!atMax()} fallback={<p class="muted project-dialog-text">This project already lives as long as it can. Try again in a few days.</p>}>
+        <form id="rv-extend" onSubmit={submit} class="extend-options" role="radiogroup" aria-label="How much longer">
+          <For each={options}>{o => (
+            <label class={cx('extend-option', pick() === o.days && 'is-picked', !gains(o.until) && 'is-disabled')}>
+              <input type="radio" name="days" checked={pick() === o.days} disabled={!gains(o.until)} onChange={() => setPick(o.days)} />
+              <span class="extend-label">{o.label}</span>
+              <span class="extend-until">until {formatDate(o.until)}</span>
+            </label>
+          )}</For>
         </form>
-      )}
+      </Show>
     </Modal>
   );
 }
@@ -117,30 +113,30 @@ function download(name: string, text: string) {
 }
 
 /** The owner's recovery key: the link plus this key restore ownership in another browser. */
-export function RecoveryKeyDialog({ id, token, name, onClose }: { id: string; token: string; name: string; onClose: () => void }) {
-  const close = () => { updateLink(id, { keyShown: true }); onClose(); };
+export function RecoveryKeyDialog(props: { id: string; token: string; name: string; onClose: () => void }) {
+  const close = () => { updateLink(props.id, { keyShown: true }); props.onClose(); };
   return (
     <Modal
       title="Save your recovery key" onClose={close}
       description="This browser is the only one that can edit this project. With the link and this key you can get it back in another browser, or after clearing this one."
       footer={<Button size="sm" onClick={close}>I saved it</Button>}
     >
-      <div className="grid gap-3">
-        <div className="grid gap-1">
-          <span className="lp-label">Link</span>
-          <code className="bg-layer truncate rounded-md border px-2.5 py-1.5 font-mono text-xs">{linkUrl(id)}</code>
+      <div class="project-dialog-body">
+        <div class="key-field">
+          <span class="lp-label">Link</span>
+          <code class="key-value truncate">{linkUrl(props.id)}</code>
         </div>
-        <div className="grid gap-1">
-          <span className="lp-label">Recovery key</span>
-          <code className="bg-layer rounded-md border px-2.5 py-1.5 font-mono text-xs break-all select-all" data-testid="recovery-key">{token}</code>
+        <div class="key-field">
+          <span class="lp-label">Recovery key</span>
+          <code class="key-value is-key" data-testid="recovery-key">{props.token}</code>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <CopyButton text={token} label="Copy key" />
-          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => download(`runverse-${id}-recovery-key.txt`, recoveryText(id, token, name))}>
-            <Download />Download as text
+        <div class="key-actions">
+          <CopyButton text={props.token} label="Copy key" />
+          <Button variant="outline" size="xs" onClick={() => download(`runverse-${props.id}-recovery-key.txt`, recoveryText(props.id, props.token, props.name))}>
+            <DownloadIcon />Download as text
           </Button>
         </div>
-        <p className="text-muted-foreground text-xs">Anyone with the link and the key can edit and delete the project. Keep the key private; Runverse can't show it to anyone else.</p>
+        <p class="muted project-dialog-note">Anyone with the link and the key can edit and delete the project. Keep the key private; Runverse can't show it to anyone else.</p>
       </div>
     </Modal>
   );
@@ -150,89 +146,112 @@ export function RecoveryKeyDialog({ id, token, name, onClose }: { id: string; to
 export const idFromLink = (s: string) => /(?:^|\/s\/)([a-z0-9]{8})\/?(?:[?#].*)?$/i.exec(s.trim())?.[1]?.toLowerCase() ?? null;
 
 /** "Import a project": link + recovery key -> this browser becomes an owner too. */
-export function ImportProjectDialog({ onClose, onImported }: { onClose: () => void; onImported?: (id: string) => void }) {
-  const [link, setLink] = useState('');
-  const [key, setKey] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+export function ImportProjectDialog(props: { onClose: () => void; onImported?: (id: string) => void }) {
+  const [link, setLink] = createSignal('');
+  const [key, setKey] = createSignal('');
+  const [error, setError] = createSignal<string | null>(null);
+  const [busy, setBusy] = createSignal(false);
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
-    if (busy) return;
-    const id = idFromLink(link);
+    if (busy()) return;
+    const id = idFromLink(link());
     if (!id) { setError('Paste the project link, like ' + linkUrl('ab12cd34') + '.'); return; }
-    const k = key.trim().replace(/^Recovery key:\s*/i, '');
+    const k = key().trim().replace(/^Recovery key:\s*/i, '');
     if (!/^[A-Za-z0-9_-]{24,64}$/.test(k)) { setError('That does not look like a recovery key.'); return; }
     setBusy(true); setError(null);
     try {
       const r = await claimWorkspace(id, k);
       rememberLink({ id, language: r.template.name, expiresAt: r.expiresAt, token: k, workspace: true, keyShown: true });
       toast(`${r.template.name} project imported.`);
-      onImported?.(id);
-      onClose();
+      props.onImported?.(id);
+      props.onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not import it.');
+      setError(errorText(err, 'Could not import it.'));
       setBusy(false);
     }
   };
 
   return (
     <Modal
-      title="Import a project" onClose={onClose}
+      title="Import a project" onClose={props.onClose}
       description="Paste a project's link and its recovery key to edit it from this browser."
       footer={<>
-        <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-        <Button size="sm" type="submit" form="rv-import-project" disabled={busy}>{busy && <Loader2 className="animate-spin" />}Import</Button>
+        <Button variant="outline" size="sm" onClick={props.onClose}>Cancel</Button>
+        <Button size="sm" type="submit" form="rv-import-project" disabled={busy()}>
+          <Show when={busy()}><LoaderCircleIcon class="spin" /></Show>Import
+        </Button>
       </>}
     >
-      <form id="rv-import-project" onSubmit={submit} className="grid gap-3">
-        <label className="grid gap-1">
-          <span className="lp-label">Project link</span>
-          <Input value={link} onChange={e => setLink(e.target.value)} placeholder={linkUrl('ab12cd34')} autoFocus spellCheck={false} className="font-mono text-xs" />
+      <form id="rv-import-project" onSubmit={submit} class="project-dialog-body">
+        <label class="key-field">
+          <span class="lp-label">Project link</span>
+          <input
+            class="field field-sm mono" value={link()} onInput={e => setLink(e.currentTarget.value)}
+            placeholder={linkUrl('ab12cd34')} autofocus spellcheck={false}
+          />
         </label>
-        <label className="grid gap-1">
-          <span className="lp-label">Recovery key</span>
-          <Input value={key} onChange={e => setKey(e.target.value)} spellCheck={false} autoComplete="off" className="font-mono text-xs" />
+        <label class="key-field">
+          <span class="lp-label">Recovery key</span>
+          <input class="field field-sm mono" value={key()} onInput={e => setKey(e.currentTarget.value)} spellcheck={false} autocomplete="off" />
         </label>
-        {error && <p className="text-destructive flex items-center gap-1.5 text-xs" role="alert"><span className="lp-dot bad" />{error}</p>}
+        <Show when={error()}>
+          <p class="project-dialog-error" role="alert"><span class="lp-dot bad" />{error()}</p>
+        </Show>
       </form>
     </Modal>
   );
 }
 
 /** Dev server settings: "Start on open" and the command it runs. */
-export function DevServerDialog({ id, dev, onClose, onSaved }: { id: string; dev: DevInfo; onClose: () => void; onSaved: (s: { autostart: boolean; command: string }) => void }) {
-  const [autostart, setAutostart] = useState(dev.autostart);
-  const [command, setCommand] = useState(dev.command);
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => {
+export function DevServerDialog(props: {
+  id: string; dev: DevInfo; onClose: () => void; onSaved: (s: { autostart: boolean; command: string }) => void;
+}) {
+  const [autostart, setAutostart] = createSignal(props.dev.autostart);
+  const [command, setCommand] = createSignal(props.dev.command);
+  const [busy, setBusy] = createSignal(false);
+  const submit = async (e: SubmitEvent) => {
     e.preventDefault();
     setBusy(true);
-    try { onSaved(await saveDev(id, { autostart, command })); onClose(); } catch (err) { toast(err instanceof Error ? err.message : 'Could not save.'); setBusy(false); }
+    try {
+      props.onSaved(await saveDev(props.id, { autostart: autostart(), command: command() }));
+      props.onClose();
+    } catch (err) {
+      toast(errorText(err, 'Could not save.'));
+      setBusy(false);
+    }
   };
   return (
     <Modal
-      title="Dev server" onClose={onClose}
+      title="Dev server" onClose={props.onClose}
       description="The dev server runs in the background: it keeps running when you close its terminal tab, until you stop it or the workspace sleeps."
       footer={<>
-        <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-        <Button size="sm" type="submit" form="rv-dev-settings" disabled={busy || (autostart && !command.trim())}>Save</Button>
+        <Button variant="outline" size="sm" onClick={props.onClose}>Cancel</Button>
+        <Button size="sm" type="submit" form="rv-dev-settings" disabled={busy() || (autostart() && !command().trim())}>Save</Button>
       </>}
     >
-      <form id="rv-dev-settings" onSubmit={submit} className="grid gap-4">
-        <label className="grid gap-1">
-          <span className="lp-label">Command</span>
-          <Input value={command} onChange={e => setCommand(e.target.value)} spellCheck={false} className="font-mono text-xs" placeholder={dev.defaultCommand} />
-          {command.trim() !== dev.defaultCommand && dev.defaultCommand && (
-            <button type="button" className="text-link hover:text-brand-hover justify-self-start text-xs" onClick={() => setCommand(dev.defaultCommand)}>Use the default: <code className="font-mono">{dev.defaultCommand}</code></button>
-          )}
+      <form id="rv-dev-settings" onSubmit={submit} class="project-dialog-body is-roomy">
+        <label class="key-field">
+          <span class="lp-label">Command</span>
+          <input
+            class="field field-sm mono" value={command()} onInput={e => setCommand(e.currentTarget.value)}
+            spellcheck={false} placeholder={props.dev.defaultCommand}
+          />
+          <Show when={props.dev.defaultCommand && command().trim() !== props.dev.defaultCommand}>
+            <button type="button" class="dev-default" onClick={() => setCommand(props.dev.defaultCommand)}>
+              Use the default: <code>{props.dev.defaultCommand}</code>
+            </button>
+          </Show>
         </label>
-        <div className="flex items-start justify-between gap-4">
-          <label htmlFor="rv-dev-autostart" className="grid gap-0.5 text-[13px]">
-            <span className="font-medium">Start on open</span>
-            <span className="text-muted-foreground text-xs">Runs the command whenever the workspace starts, also after it slept.</span>
+        <div class="dev-autostart">
+          <label for="rv-dev-autostart" class="dev-autostart-text">
+            <span class="dev-autostart-title">Start on open</span>
+            <span class="muted">Runs the command whenever the workspace starts, also after it slept.</span>
           </label>
-          <Switch id="rv-dev-autostart" checked={autostart} onCheckedChange={setAutostart} />
+          <input
+            id="rv-dev-autostart" type="checkbox" role="switch" class="switch"
+            checked={autostart()} onChange={e => setAutostart(e.currentTarget.checked)}
+          />
         </div>
       </form>
     </Modal>

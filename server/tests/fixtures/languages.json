@@ -1,0 +1,628 @@
+[
+ {
+  "id": "c",
+  "name": "C",
+  "pkg": "gcc",
+  "runtime": "c",
+  "file": "main.c",
+  "mode": "cpp",
+  "template": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello, Runverse!\\n\");\n    return 0;\n}\n",
+  "group": "language"
+ },
+ {
+  "id": "cpp",
+  "name": "C++",
+  "pkg": "gcc",
+  "runtime": "c++",
+  "file": "main.cpp",
+  "mode": "cpp",
+  "template": "#include <iostream>\n\nint main() {\n    std::cout << \"Hello, Runverse!\" << std::endl;\n    return 0;\n}\n",
+  "group": "language"
+ },
+ {
+  "id": "csharp",
+  "name": "C#",
+  "pkg": "custom:dotnet",
+  "runtime": "csharp",
+  "file": "Program.cs",
+  "mode": "csharp",
+  "template": "using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine(\"Hello, Runverse!\");\n    }\n}\n",
+  "group": "language"
+ },
+ {
+  "id": "java",
+  "name": "Java",
+  "pkg": "custom:java",
+  "runtime": "java",
+  "file": "Main.java",
+  "mode": "java",
+  "template": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, Runverse!\");\n    }\n}\n",
+  "group": "language"
+ },
+ {
+  "id": "python",
+  "name": "Python",
+  "pkg": "python",
+  "runtime": "python",
+  "file": "main.py",
+  "mode": "python",
+  "template": "import sys\n\n# Type a name in the input box, or leave it empty.\nname = sys.stdin.readline().strip() or \"Runverse\"\nprint(f\"Hello, {name}!\")\n",
+  "group": "language"
+ },
+ {
+  "id": "javascript",
+  "name": "JavaScript",
+  "pkg": "custom:node",
+  "runtime": "javascript",
+  "file": "main.js",
+  "mode": "javascript",
+  "template": "console.log(\"Hello, Runverse!\");\n",
+  "group": "language"
+ },
+ {
+  "id": "typescript",
+  "name": "TypeScript",
+  "pkg": "typescript",
+  "runtime": "typescript",
+  "file": "main.ts",
+  "mode": "typescript",
+  "template": "const greet = (name: string): string => `Hello, ${name}!`;\n\nconsole.log(greet(\"Runverse\"));\n",
+  "group": "language"
+ },
+ {
+  "id": "go",
+  "name": "Go",
+  "pkg": "custom:go",
+  "runtime": "go",
+  "file": "main.go",
+  "mode": "go",
+  "template": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"Hello, Runverse!\")\n}\n",
+  "group": "language"
+ },
+ {
+  "id": "rust",
+  "name": "Rust",
+  "pkg": "rust",
+  "runtime": "rust",
+  "file": "main.rs",
+  "mode": "rust",
+  "template": "fn main() {\n    println!(\"Hello, Runverse!\");\n}\n",
+  "group": "language"
+ },
+ {
+  "id": "php",
+  "name": "PHP",
+  "pkg": "php",
+  "runtime": "php",
+  "file": "main.php",
+  "mode": "php",
+  "template": "<?php\n\necho \"Hello, Runverse!\\n\";\n",
+  "group": "language"
+ },
+ {
+  "id": "kotlin",
+  "name": "Kotlin",
+  "pkg": "kotlin",
+  "runtime": "kotlin",
+  "file": "main.kt",
+  "mode": "kotlin",
+  "template": "fun main() {\n    println(\"Hello, Runverse!\")\n}\n",
+  "group": "language"
+ },
+ {
+  "id": "swift",
+  "name": "Swift",
+  "pkg": "swift",
+  "runtime": "swift",
+  "file": "main.swift",
+  "mode": "swift",
+  "template": "print(\"Hello, Runverse!\")\n",
+  "group": "language"
+ },
+ {
+  "id": "ruby",
+  "name": "Ruby",
+  "pkg": "ruby",
+  "runtime": "ruby",
+  "file": "main.rb",
+  "mode": "ruby",
+  "template": "puts \"Hello, Runverse!\"\n",
+  "group": "language"
+ },
+ {
+  "id": "dart",
+  "name": "Dart",
+  "pkg": "dart",
+  "runtime": "dart",
+  "file": "main.dart",
+  "mode": "dart",
+  "template": "void main() {\n  print(\"Hello, Runverse!\");\n}\n",
+  "group": "language"
+ },
+ {
+  "id": "lua",
+  "name": "Lua",
+  "pkg": "lua",
+  "runtime": "lua",
+  "file": "main.lua",
+  "mode": "lua",
+  "template": "print(\"Hello, Runverse!\")\n",
+  "group": "language"
+ },
+ {
+  "id": "bash",
+  "name": "Bash",
+  "pkg": "bash",
+  "runtime": "bash",
+  "file": "main.sh",
+  "mode": "shell",
+  "template": "#!/bin/bash\n\necho \"Hello, Runverse!\"\n",
+  "group": "language"
+ },
+ {
+  "id": "r",
+  "name": "R",
+  "pkg": "rscript",
+  "runtime": "rscript",
+  "file": "main.r",
+  "mode": "r",
+  "template": "cat(\"Hello, Runverse!\\n\")\n",
+  "group": "language"
+ },
+ {
+  "id": "haskell",
+  "name": "Haskell",
+  "pkg": "haskell",
+  "runtime": "haskell",
+  "file": "main.hs",
+  "mode": "haskell",
+  "template": "main :: IO ()\nmain = putStrLn \"Hello, Runverse!\"\n",
+  "group": "language"
+ },
+ {
+  "id": "scala",
+  "name": "Scala",
+  "pkg": "scala",
+  "runtime": "scala",
+  "file": "main.scala",
+  "mode": "scala",
+  "template": "@main def hello(): Unit =\n  println(\"Hello, Runverse!\")\n",
+  "group": "language"
+ },
+ {
+  "id": "elixir",
+  "name": "Elixir",
+  "pkg": "elixir",
+  "runtime": "elixir",
+  "file": "main.exs",
+  "mode": "elixir",
+  "template": "IO.puts(\"Hello, Runverse!\")\n",
+  "group": "language"
+ },
+ {
+  "id": "perl",
+  "name": "Perl",
+  "pkg": "perl",
+  "runtime": "perl",
+  "file": "main.pl",
+  "mode": "perl",
+  "template": "use strict;\nuse warnings;\n\nprint \"Hello, Runverse!\\n\";\n",
+  "group": "language"
+ },
+ {
+  "id": "clojure",
+  "name": "Clojure",
+  "pkg": "clojure",
+  "runtime": "clojure",
+  "file": "main.clj",
+  "mode": "clojure",
+  "template": "(println \"Hello, Runverse!\")\n",
+  "group": "language"
+ },
+ {
+  "id": "zig",
+  "name": "Zig",
+  "pkg": "zig",
+  "runtime": "zig",
+  "file": "main.zig",
+  "mode": "zig",
+  "template": "const std = @import(\"std\");\n\npub fn main() !void {\n    try std.io.getStdOut().writer().print(\"Hello, Runverse!\\n\", .{});\n}\n",
+  "group": "language"
+ },
+ {
+  "id": "sqlite",
+  "name": "SQLite",
+  "pkg": "sqlite3",
+  "runtime": "sqlite3",
+  "file": "main.sql",
+  "mode": "sql",
+  "template": "CREATE TABLE greetings (text TEXT);\nINSERT INTO greetings VALUES ('Hello, Runverse!');\nSELECT text FROM greetings;\n",
+  "group": "language"
+ },
+ {
+  "id": "web",
+  "name": "HTML, CSS & JS",
+  "group": "language",
+  "pkg": "",
+  "runtime": "",
+  "file": "index.html",
+  "mode": "html",
+  "template": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>My page</title>\n  <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n  <h1>Hello, Runverse!</h1>\n  <button id=\"btn\">Click me</button>\n  <script src=\"script.js\"></script>\n</body>\n</html>\n",
+  "files": [
+   {
+    "name": "index.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>My page</title>\n  <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n  <h1>Hello, Runverse!</h1>\n  <button id=\"btn\">Click me</button>\n  <script src=\"script.js\"></script>\n</body>\n</html>\n"
+   },
+   {
+    "name": "style.css",
+    "content": "body {\n  font-family: system-ui, sans-serif;\n  display: grid;\n  place-items: center;\n  min-height: 90vh;\n  background: #EDF0F4;\n  color: #15233A;\n}\n\nbutton {\n  padding: 10px 18px;\n  border: 0;\n  border-radius: 10px;\n  background: #F2B630;\n  font: inherit;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   },
+   {
+    "name": "script.js",
+    "content": "let clicks = 0;\n\ndocument.getElementById('btn').addEventListener('click', () => {\n  clicks++;\n  console.log(`Clicked ${clicks} time(s)`);\n});\n"
+   }
+  ]
+ },
+ {
+  "id": "react",
+  "name": "React",
+  "pkg": "",
+  "runtime": "",
+  "kind": "browser",
+  "base": "JavaScript",
+  "file": "src/App.jsx",
+  "mode": "javascript",
+  "template": "import { useState } from 'react';\n\nexport default function App() {\n  const [count, setCount] = useState(0);\n\n  return (\n    <main>\n      <h1>Hello, React!</h1>\n      <p>Edit src/App.jsx and the preview updates.</p>\n      <button onClick={() => setCount(count + 1)}>Clicked {count} times</button>\n    </main>\n  );\n}\n",
+  "files": [
+   {
+    "name": "index.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>React app</title>\n  </head>\n  <body>\n    <div id=\"root\"></div>\n    <script type=\"module\" src=\"/src/main.jsx\"></script>\n  </body>\n</html>\n"
+   },
+   {
+    "name": "src/main.jsx",
+    "content": "import { StrictMode } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport App from './App.jsx';\nimport './index.css';\n\ncreateRoot(document.getElementById('root')).render(\n  <StrictMode>\n    <App />\n  </StrictMode>,\n);\n"
+   },
+   {
+    "name": "src/App.jsx",
+    "content": "import { useState } from 'react';\n\nexport default function App() {\n  const [count, setCount] = useState(0);\n\n  return (\n    <main>\n      <h1>Hello, React!</h1>\n      <p>Edit src/App.jsx and the preview updates.</p>\n      <button onClick={() => setCount(count + 1)}>Clicked {count} times</button>\n    </main>\n  );\n}\n"
+   },
+   {
+    "name": "src/index.css",
+    "content": ":root {\n  font-family: system-ui, sans-serif;\n  color: #15233a;\n  background: #edf0f4;\n}\n\nbody {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n}\n\nmain {\n  text-align: center;\n}\n\nbutton {\n  padding: 10px 18px;\n  border: 0;\n  border-radius: 10px;\n  background: #f2b630;\n  font: inherit;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   }
+  ],
+  "group": "framework"
+ },
+ {
+  "id": "vue",
+  "name": "Vue",
+  "pkg": "",
+  "runtime": "",
+  "kind": "browser",
+  "base": "JavaScript",
+  "file": "src/App.vue",
+  "mode": "vue",
+  "template": "<script setup>\nimport Counter from './components/Counter.vue';\n</script>\n\n<template>\n  <main>\n    <h1>Hello, Vue!</h1>\n    <p>Edit src/App.vue and the preview updates.</p>\n    <Counter :start=\"0\" />\n  </main>\n</template>\n\n<style scoped>\nh1 {\n  color: #42b883;\n}\n</style>\n",
+  "files": [
+   {
+    "name": "index.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Vue app</title>\n  </head>\n  <body>\n    <div id=\"app\"></div>\n    <script type=\"module\" src=\"/src/main.js\"></script>\n  </body>\n</html>\n"
+   },
+   {
+    "name": "src/main.js",
+    "content": "import { createApp } from 'vue';\nimport App from './App.vue';\nimport './style.css';\n\ncreateApp(App).mount('#app');\n"
+   },
+   {
+    "name": "src/App.vue",
+    "content": "<script setup>\nimport Counter from './components/Counter.vue';\n</script>\n\n<template>\n  <main>\n    <h1>Hello, Vue!</h1>\n    <p>Edit src/App.vue and the preview updates.</p>\n    <Counter :start=\"0\" />\n  </main>\n</template>\n\n<style scoped>\nh1 {\n  color: #42b883;\n}\n</style>\n"
+   },
+   {
+    "name": "src/components/Counter.vue",
+    "content": "<script setup>\nimport { ref } from 'vue';\n\nconst props = defineProps({ start: { type: Number, default: 0 } });\nconst count = ref(props.start);\n</script>\n\n<template>\n  <button @click=\"count++\">Clicked {{ count }} times</button>\n</template>\n"
+   },
+   {
+    "name": "src/style.css",
+    "content": ":root {\n  font-family: system-ui, sans-serif;\n  color: #15233a;\n  background: #edf0f4;\n}\n\nbody {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n}\n\nmain {\n  text-align: center;\n}\n\nbutton {\n  padding: 10px 18px;\n  border: 0;\n  border-radius: 10px;\n  background: #f2b630;\n  font: inherit;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   }
+  ],
+  "group": "framework"
+ },
+ {
+  "id": "svelte",
+  "name": "Svelte",
+  "pkg": "",
+  "runtime": "",
+  "kind": "browser",
+  "base": "JavaScript",
+  "file": "src/App.svelte",
+  "mode": "html",
+  "template": "<script>\n  let count = $state(0);\n  let double = $derived(count * 2);\n</script>\n\n<main>\n  <h1>Hello, Svelte!</h1>\n  <p>Edit src/App.svelte and the preview updates.</p>\n  <button onclick={() => count++}>Clicked {count} times</button>\n  <p>Double: {double}</p>\n</main>\n\n<style>\n  h1 {\n    color: #ff3e00;\n  }\n</style>\n",
+  "files": [
+   {
+    "name": "index.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Svelte app</title>\n  </head>\n  <body>\n    <div id=\"app\"></div>\n    <script type=\"module\" src=\"/src/main.js\"></script>\n  </body>\n</html>\n"
+   },
+   {
+    "name": "src/main.js",
+    "content": "import { mount } from 'svelte';\nimport App from './App.svelte';\nimport './app.css';\n\nmount(App, { target: document.getElementById('app') });\n"
+   },
+   {
+    "name": "src/App.svelte",
+    "content": "<script>\n  let count = $state(0);\n  let double = $derived(count * 2);\n</script>\n\n<main>\n  <h1>Hello, Svelte!</h1>\n  <p>Edit src/App.svelte and the preview updates.</p>\n  <button onclick={() => count++}>Clicked {count} times</button>\n  <p>Double: {double}</p>\n</main>\n\n<style>\n  h1 {\n    color: #ff3e00;\n  }\n</style>\n"
+   },
+   {
+    "name": "src/app.css",
+    "content": ":root {\n  font-family: system-ui, sans-serif;\n  color: #15233a;\n  background: #edf0f4;\n}\n\nbody {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n}\n\nmain {\n  text-align: center;\n}\n\nbutton {\n  padding: 10px 18px;\n  border: 0;\n  border-radius: 10px;\n  background: #f2b630;\n  font: inherit;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   }
+  ],
+  "group": "framework"
+ },
+ {
+  "id": "preact",
+  "name": "Preact",
+  "pkg": "",
+  "runtime": "",
+  "kind": "browser",
+  "base": "JavaScript",
+  "file": "src/main.jsx",
+  "mode": "javascript",
+  "template": "import { render } from 'preact';\nimport { useState } from 'preact/hooks';\nimport './style.css';\n\nfunction App() {\n  const [count, setCount] = useState(0);\n  return (\n    <main>\n      <h1>Hello, Preact!</h1>\n      <p>React's API in 4 KB. Edit src/main.jsx and the preview updates.</p>\n      <button onClick={() => setCount(count + 1)}>Clicked {count} times</button>\n    </main>\n  );\n}\n\nrender(<App />, document.getElementById('app'));\n",
+  "files": [
+   {
+    "name": "index.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Preact app</title>\n  </head>\n  <body>\n    <div id=\"app\"></div>\n    <script type=\"module\" src=\"/src/main.jsx\"></script>\n  </body>\n</html>\n"
+   },
+   {
+    "name": "src/main.jsx",
+    "content": "import { render } from 'preact';\nimport { useState } from 'preact/hooks';\nimport './style.css';\n\nfunction App() {\n  const [count, setCount] = useState(0);\n  return (\n    <main>\n      <h1>Hello, Preact!</h1>\n      <p>React's API in 4 KB. Edit src/main.jsx and the preview updates.</p>\n      <button onClick={() => setCount(count + 1)}>Clicked {count} times</button>\n    </main>\n  );\n}\n\nrender(<App />, document.getElementById('app'));\n"
+   },
+   {
+    "name": "src/style.css",
+    "content": ":root {\n  font-family: system-ui, sans-serif;\n  color: #15233a;\n  background: #edf0f4;\n}\n\nbody {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n}\n\nmain {\n  text-align: center;\n}\n\nbutton {\n  padding: 10px 18px;\n  border: 0;\n  border-radius: 10px;\n  background: #f2b630;\n  font: inherit;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   }
+  ],
+  "group": "framework"
+ },
+ {
+  "id": "alpine",
+  "name": "Alpine.js",
+  "pkg": "",
+  "runtime": "",
+  "kind": "browser",
+  "base": "JavaScript",
+  "file": "index.html",
+  "mode": "html",
+  "template": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Alpine.js page</title>\n    <link rel=\"stylesheet\" href=\"/src/style.css\" />\n  </head>\n  <body>\n    <main x-data=\"{ count: 0, open: false }\">\n      <h1>Hello, Alpine.js!</h1>\n      <p>Behaviour written right in the HTML.</p>\n      <button @click=\"count++\">Clicked <span x-text=\"count\"></span> times</button>\n      <p><a href=\"#\" @click.prevent=\"open = !open\">Show more</a></p>\n      <p x-show=\"open\" x-transition>Alpine keeps this in sync with no build step.</p>\n    </main>\n    <script type=\"module\" src=\"/src/main.js\"></script>\n  </body>\n</html>\n",
+  "files": [
+   {
+    "name": "index.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Alpine.js page</title>\n    <link rel=\"stylesheet\" href=\"/src/style.css\" />\n  </head>\n  <body>\n    <main x-data=\"{ count: 0, open: false }\">\n      <h1>Hello, Alpine.js!</h1>\n      <p>Behaviour written right in the HTML.</p>\n      <button @click=\"count++\">Clicked <span x-text=\"count\"></span> times</button>\n      <p><a href=\"#\" @click.prevent=\"open = !open\">Show more</a></p>\n      <p x-show=\"open\" x-transition>Alpine keeps this in sync with no build step.</p>\n    </main>\n    <script type=\"module\" src=\"/src/main.js\"></script>\n  </body>\n</html>\n"
+   },
+   {
+    "name": "src/main.js",
+    "content": "import Alpine from 'alpinejs';\n\nwindow.Alpine = Alpine;\nAlpine.start();\n"
+   },
+   {
+    "name": "src/style.css",
+    "content": ":root {\n  font-family: system-ui, sans-serif;\n  color: #15233a;\n  background: #edf0f4;\n}\n\nbody {\n  margin: 0;\n  min-height: 100vh;\n  display: grid;\n  place-items: center;\n}\n\nmain {\n  text-align: center;\n}\n\nbutton {\n  padding: 10px 18px;\n  border: 0;\n  border-radius: 10px;\n  background: #f2b630;\n  font: inherit;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   }
+  ],
+  "group": "framework"
+ },
+ {
+  "id": "tailwind",
+  "name": "Tailwind CSS",
+  "pkg": "",
+  "runtime": "",
+  "kind": "browser",
+  "base": "CSS",
+  "file": "index.html",
+  "mode": "html",
+  "template": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Tailwind CSS page</title>\n    <style type=\"text/tailwindcss\">\n      @theme {\n        --color-brand: #f2b630;\n      }\n    </style>\n  </head>\n  <body class=\"grid min-h-screen place-items-center bg-slate-100 text-slate-800\">\n    <main class=\"max-w-md rounded-2xl bg-white p-8 text-center shadow-lg\">\n      <h1 class=\"text-3xl font-bold\">Hello, Tailwind!</h1>\n      <p class=\"mt-2 text-slate-500\">Style with utility classes. Edit index.html and the preview updates.</p>\n      <button class=\"mt-6 rounded-xl bg-brand px-5 py-2.5 font-semibold hover:brightness-95\">A button</button>\n    </main>\n    <script type=\"module\" src=\"/src/main.js\"></script>\n  </body>\n</html>\n",
+  "files": [
+   {
+    "name": "index.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Tailwind CSS page</title>\n    <style type=\"text/tailwindcss\">\n      @theme {\n        --color-brand: #f2b630;\n      }\n    </style>\n  </head>\n  <body class=\"grid min-h-screen place-items-center bg-slate-100 text-slate-800\">\n    <main class=\"max-w-md rounded-2xl bg-white p-8 text-center shadow-lg\">\n      <h1 class=\"text-3xl font-bold\">Hello, Tailwind!</h1>\n      <p class=\"mt-2 text-slate-500\">Style with utility classes. Edit index.html and the preview updates.</p>\n      <button class=\"mt-6 rounded-xl bg-brand px-5 py-2.5 font-semibold hover:brightness-95\">A button</button>\n    </main>\n    <script type=\"module\" src=\"/src/main.js\"></script>\n  </body>\n</html>\n"
+   },
+   {
+    "name": "src/main.js",
+    "content": "// Tailwind CSS builds the styles for the classes it finds in the page.\nimport '@tailwindcss/browser';\n"
+   }
+  ],
+  "group": "framework"
+ },
+ {
+  "id": "laravel",
+  "name": "Laravel",
+  "pkg": "custom:laravel",
+  "runtime": "laravel",
+  "kind": "server",
+  "base": "PHP",
+  "file": "routes/web.php",
+  "mode": "php",
+  "template": "<?php\n\nuse App\\Http\\Controllers\\PageController;\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::get('/', [PageController::class, 'home'])->name('home');\nRoute::post('/hello', [PageController::class, 'hello'])->name('hello');\n\nRoute::get('/api/time', fn () => ['now' => now()->toIso8601String()])->name('time');\n",
+  "files": [
+   {
+    "name": "routes/web.php",
+    "content": "<?php\n\nuse App\\Http\\Controllers\\PageController;\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::get('/', [PageController::class, 'home'])->name('home');\nRoute::post('/hello', [PageController::class, 'hello'])->name('hello');\n\nRoute::get('/api/time', fn () => ['now' => now()->toIso8601String()])->name('time');\n"
+   },
+   {
+    "name": "app/Http/Controllers/PageController.php",
+    "content": "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse Illuminate\\Http\\Request;\n\nclass PageController extends Controller\n{\n    public function home()\n    {\n        return view('home');\n    }\n\n    public function hello(Request $request)\n    {\n        $name = trim($request->input('name', '')) ?: 'stranger';\n\n        return view('hello', ['name' => $name]);\n    }\n}\n"
+   },
+   {
+    "name": "resources/views/layout.blade.php",
+    "content": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>@yield('title', 'Laravel app')</title>\n  <link rel=\"stylesheet\" href=\"{{ asset('css/app.css') }}\">\n</head>\n<body>\n  <nav><a href=\"{{ route('home') }}\">Home</a> <a href=\"{{ route('time') }}\">API</a></nav>\n  @yield('content')\n</body>\n</html>\n"
+   },
+   {
+    "name": "resources/views/home.blade.php",
+    "content": "@extends('layout')\n\n@section('content')\n<h1>Hello, Laravel!</h1>\n<p>Each page you open here runs your app in the sandbox. The rest of the Laravel\nskeleton (config, bootstrap, vendor) is provided; add a file to override it.</p>\n<form method=\"post\" action=\"{{ route('hello') }}\">\n  @csrf\n  <input name=\"name\" placeholder=\"Your name\">\n  <button>Say hello</button>\n</form>\n@endsection\n"
+   },
+   {
+    "name": "resources/views/hello.blade.php",
+    "content": "@extends('layout')\n\n@section('content')\n<h1>Hello, {{ $name }}!</h1>\n<p><a href=\"{{ route('home') }}\">Back</a></p>\n@endsection\n"
+   },
+   {
+    "name": "public/css/app.css",
+    "content": "body {\n  font-family: system-ui, sans-serif;\n  max-width: 640px;\n  margin: 40px auto;\n  padding: 0 16px;\n  color: #15233a;\n  background: #edf0f4;\n}\n\nnav a {\n  margin-right: 12px;\n}\n\nform {\n  display: flex;\n  gap: 8px;\n}\n\ninput,\nbutton {\n  padding: 8px 12px;\n  border-radius: 8px;\n  font: inherit;\n}\n\nbutton {\n  border: 0;\n  background: #f2b630;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   }
+  ],
+  "group": "framework"
+ },
+ {
+  "id": "django",
+  "name": "Django",
+  "pkg": "custom:django",
+  "runtime": "django",
+  "kind": "server",
+  "base": "Python",
+  "file": "pages/views.py",
+  "mode": "python",
+  "template": "from datetime import datetime, timezone\n\nfrom django.http import JsonResponse\nfrom django.shortcuts import render\n\n\ndef home(request):\n    return render(request, \"pages/home.html\")\n\n\ndef hello(request):\n    name = request.POST.get(\"name\", \"\").strip() or \"stranger\"\n    return render(request, \"pages/hello.html\", {\"name\": name})\n\n\ndef time(request):\n    return JsonResponse({\"now\": datetime.now(timezone.utc).isoformat()})\n",
+  "files": [
+   {
+    "name": "manage.py",
+    "content": "#!/usr/bin/env python\nimport os\nimport sys\n\nif __name__ == \"__main__\":\n    os.environ.setdefault(\"DJANGO_SETTINGS_MODULE\", \"mysite.settings\")\n    from django.core.management import execute_from_command_line\n\n    execute_from_command_line(sys.argv)\n"
+   },
+   {
+    "name": "mysite/__init__.py",
+    "content": ""
+   },
+   {
+    "name": "mysite/settings.py",
+    "content": "from pathlib import Path\n\nBASE_DIR = Path(__file__).resolve().parent.parent\n\nSECRET_KEY = \"runverse-sandbox-only\"\nDEBUG = True\nALLOWED_HOSTS = [\"*\"]\n\nINSTALLED_APPS = [\n    \"django.contrib.staticfiles\",\n    \"pages\",\n]\n\nMIDDLEWARE = [\n    \"django.middleware.security.SecurityMiddleware\",\n    \"django.middleware.common.CommonMiddleware\",\n    \"django.middleware.csrf.CsrfViewMiddleware\",\n]\n\nROOT_URLCONF = \"mysite.urls\"\n\nTEMPLATES = [\n    {\n        \"BACKEND\": \"django.template.backends.django.DjangoTemplates\",\n        \"DIRS\": [],\n        \"APP_DIRS\": True,\n        \"OPTIONS\": {\"context_processors\": [\"django.template.context_processors.request\"]},\n    }\n]\n\n# Every request starts from your files, so a database lives only for that request.\nDATABASES = {\"default\": {\"ENGINE\": \"django.db.backends.sqlite3\", \"NAME\": \":memory:\"}}\n\nSTATIC_URL = \"static/\"\nUSE_TZ = True\n"
+   },
+   {
+    "name": "mysite/urls.py",
+    "content": "from django.urls import include, path\n\nurlpatterns = [\n    path(\"\", include(\"pages.urls\")),\n]\n"
+   },
+   {
+    "name": "pages/__init__.py",
+    "content": ""
+   },
+   {
+    "name": "pages/urls.py",
+    "content": "from django.urls import path\n\nfrom . import views\n\nurlpatterns = [\n    path(\"\", views.home, name=\"home\"),\n    path(\"hello/\", views.hello, name=\"hello\"),\n    path(\"api/time/\", views.time, name=\"time\"),\n]\n"
+   },
+   {
+    "name": "pages/views.py",
+    "content": "from datetime import datetime, timezone\n\nfrom django.http import JsonResponse\nfrom django.shortcuts import render\n\n\ndef home(request):\n    return render(request, \"pages/home.html\")\n\n\ndef hello(request):\n    name = request.POST.get(\"name\", \"\").strip() or \"stranger\"\n    return render(request, \"pages/hello.html\", {\"name\": name})\n\n\ndef time(request):\n    return JsonResponse({\"now\": datetime.now(timezone.utc).isoformat()})\n"
+   },
+   {
+    "name": "pages/templates/pages/base.html",
+    "content": "{% load static %}<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% block title %}Django site{% endblock %}</title>\n  <link rel=\"stylesheet\" href=\"{% static 'pages/style.css' %}\">\n</head>\n<body>\n  <nav><a href=\"{% url 'home' %}\">Home</a> <a href=\"{% url 'time' %}\">API</a></nav>\n  {% block content %}{% endblock %}\n</body>\n</html>\n"
+   },
+   {
+    "name": "pages/templates/pages/home.html",
+    "content": "{% extends \"pages/base.html\" %}\n{% block content %}\n<h1>Hello, Django!</h1>\n<p>Each page you open here runs your project in the sandbox.</p>\n<form method=\"post\" action=\"{% url 'hello' %}\">\n  {% csrf_token %}\n  <input name=\"name\" placeholder=\"Your name\">\n  <button>Say hello</button>\n</form>\n{% endblock %}\n"
+   },
+   {
+    "name": "pages/templates/pages/hello.html",
+    "content": "{% extends \"pages/base.html\" %}\n{% block content %}\n<h1>Hello, {{ name }}!</h1>\n<p><a href=\"{% url 'home' %}\">Back</a></p>\n{% endblock %}\n"
+   },
+   {
+    "name": "pages/static/pages/style.css",
+    "content": "body {\n  font-family: system-ui, sans-serif;\n  max-width: 640px;\n  margin: 40px auto;\n  padding: 0 16px;\n  color: #15233a;\n  background: #edf0f4;\n}\n\nnav a {\n  margin-right: 12px;\n}\n\nform {\n  display: flex;\n  gap: 8px;\n}\n\ninput,\nbutton {\n  padding: 8px 12px;\n  border-radius: 8px;\n  font: inherit;\n}\n\nbutton {\n  border: 0;\n  background: #f2b630;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   }
+  ],
+  "group": "framework"
+ },
+ {
+  "id": "flask",
+  "name": "Flask",
+  "pkg": "custom:flask",
+  "runtime": "flask",
+  "kind": "server",
+  "base": "Python",
+  "file": "app.py",
+  "mode": "python",
+  "template": "from flask import Flask, render_template, request\n\napp = Flask(__name__)\n\n\n@app.route(\"/\")\ndef home():\n    return render_template(\"index.html\")\n\n\n@app.route(\"/hello\", methods=[\"GET\", \"POST\"])\ndef hello():\n    name = request.values.get(\"name\", \"\").strip() or \"stranger\"\n    return render_template(\"hello.html\", name=name)\n\n\n@app.route(\"/api/time\")\ndef time():\n    from datetime import datetime, timezone\n\n    return {\"now\": datetime.now(timezone.utc).isoformat()}\n",
+  "files": [
+   {
+    "name": "app.py",
+    "content": "from flask import Flask, render_template, request\n\napp = Flask(__name__)\n\n\n@app.route(\"/\")\ndef home():\n    return render_template(\"index.html\")\n\n\n@app.route(\"/hello\", methods=[\"GET\", \"POST\"])\ndef hello():\n    name = request.values.get(\"name\", \"\").strip() or \"stranger\"\n    return render_template(\"hello.html\", name=name)\n\n\n@app.route(\"/api/time\")\ndef time():\n    from datetime import datetime, timezone\n\n    return {\"now\": datetime.now(timezone.utc).isoformat()}\n"
+   },
+   {
+    "name": "templates/base.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>{% block title %}Flask app{% endblock %}</title>\n  <link rel=\"stylesheet\" href=\"{{ url_for('static', filename='style.css') }}\">\n</head>\n<body>\n  <nav><a href=\"{{ url_for('home') }}\">Home</a> <a href=\"{{ url_for('time') }}\">API</a></nav>\n  {% block content %}{% endblock %}\n</body>\n</html>\n"
+   },
+   {
+    "name": "templates/index.html",
+    "content": "{% extends \"base.html\" %}\n{% block content %}\n<h1>Hello, Flask!</h1>\n<p>Each page you open here runs app.py in the sandbox.</p>\n<form method=\"post\" action=\"{{ url_for('hello') }}\">\n  <input name=\"name\" placeholder=\"Your name\">\n  <button>Say hello</button>\n</form>\n{% endblock %}\n"
+   },
+   {
+    "name": "templates/hello.html",
+    "content": "{% extends \"base.html\" %}\n{% block content %}\n<h1>Hello, {{ name }}!</h1>\n<p><a href=\"{{ url_for('home') }}\">Back</a></p>\n{% endblock %}\n"
+   },
+   {
+    "name": "static/style.css",
+    "content": "body {\n  font-family: system-ui, sans-serif;\n  max-width: 640px;\n  margin: 40px auto;\n  padding: 0 16px;\n  color: #15233a;\n  background: #edf0f4;\n}\n\nnav a {\n  margin-right: 12px;\n}\n\nform {\n  display: flex;\n  gap: 8px;\n}\n\ninput,\nbutton {\n  padding: 8px 12px;\n  border-radius: 8px;\n  font: inherit;\n}\n\nbutton {\n  border: 0;\n  background: #f2b630;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   }
+  ],
+  "group": "framework"
+ },
+ {
+  "id": "fastapi",
+  "name": "FastAPI",
+  "pkg": "custom:fastapi",
+  "runtime": "fastapi",
+  "kind": "server",
+  "base": "Python",
+  "file": "main.py",
+  "mode": "python",
+  "template": "from datetime import datetime, timezone\n\nfrom fastapi import FastAPI, Form, Request\nfrom fastapi.responses import HTMLResponse\nfrom fastapi.templating import Jinja2Templates\n\napp = FastAPI(title=\"My API\")\ntemplates = Jinja2Templates(directory=\"templates\")\n\nitems = [{\"id\": 1, \"name\": \"Keyboard\"}, {\"id\": 2, \"name\": \"Mouse\"}]\n\n\n@app.get(\"/\", response_class=HTMLResponse)\ndef home(request: Request):\n    return templates.TemplateResponse(request, \"index.html\", {\"items\": items})\n\n\n@app.post(\"/hello\", response_class=HTMLResponse)\ndef hello(request: Request, name: str = Form(\"stranger\")):\n    return templates.TemplateResponse(request, \"hello.html\", {\"name\": name})\n\n\n@app.get(\"/api/items\")\ndef list_items():\n    return items\n\n\n@app.get(\"/api/time\")\ndef time():\n    return {\"now\": datetime.now(timezone.utc).isoformat()}\n",
+  "files": [
+   {
+    "name": "main.py",
+    "content": "from datetime import datetime, timezone\n\nfrom fastapi import FastAPI, Form, Request\nfrom fastapi.responses import HTMLResponse\nfrom fastapi.templating import Jinja2Templates\n\napp = FastAPI(title=\"My API\")\ntemplates = Jinja2Templates(directory=\"templates\")\n\nitems = [{\"id\": 1, \"name\": \"Keyboard\"}, {\"id\": 2, \"name\": \"Mouse\"}]\n\n\n@app.get(\"/\", response_class=HTMLResponse)\ndef home(request: Request):\n    return templates.TemplateResponse(request, \"index.html\", {\"items\": items})\n\n\n@app.post(\"/hello\", response_class=HTMLResponse)\ndef hello(request: Request, name: str = Form(\"stranger\")):\n    return templates.TemplateResponse(request, \"hello.html\", {\"name\": name})\n\n\n@app.get(\"/api/items\")\ndef list_items():\n    return items\n\n\n@app.get(\"/api/time\")\ndef time():\n    return {\"now\": datetime.now(timezone.utc).isoformat()}\n"
+   },
+   {
+    "name": "templates/index.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>FastAPI app</title>\n  <link rel=\"stylesheet\" href=\"/static/style.css\">\n</head>\n<body>\n  <nav><a href=\"/\">Home</a> <a href=\"/api/items\">API</a> <a href=\"/docs\">Docs</a></nav>\n  <h1>Hello, FastAPI!</h1>\n  <ul>\n    {% for item in items %}<li>{{ item.name }}</li>{% endfor %}\n  </ul>\n  <form method=\"post\" action=\"/hello\">\n    <input name=\"name\" placeholder=\"Your name\">\n    <button>Say hello</button>\n  </form>\n  <p><button id=\"time\" type=\"button\">Ask the API for the time</button> <span id=\"now\"></span></p>\n  <script>\n    document.getElementById('time').addEventListener('click', async () => {\n      const response = await fetch('/api/time');\n      const data = await response.json();\n      document.getElementById('now').textContent = data.now;\n    });\n  </script>\n</body>\n</html>\n"
+   },
+   {
+    "name": "templates/hello.html",
+    "content": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Hello</title>\n  <link rel=\"stylesheet\" href=\"/static/style.css\">\n</head>\n<body>\n  <h1>Hello, {{ name }}!</h1>\n  <p><a href=\"/\">Back</a></p>\n</body>\n</html>\n"
+   },
+   {
+    "name": "static/style.css",
+    "content": "body {\n  font-family: system-ui, sans-serif;\n  max-width: 640px;\n  margin: 40px auto;\n  padding: 0 16px;\n  color: #15233a;\n  background: #edf0f4;\n}\n\nnav a {\n  margin-right: 12px;\n}\n\nform {\n  display: flex;\n  gap: 8px;\n}\n\ninput,\nbutton {\n  padding: 8px 12px;\n  border-radius: 8px;\n  font: inherit;\n}\n\nbutton {\n  border: 0;\n  background: #f2b630;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   }
+  ],
+  "group": "framework"
+ },
+ {
+  "id": "express",
+  "name": "Express",
+  "pkg": "custom:express",
+  "runtime": "express",
+  "kind": "server",
+  "base": "Node.js",
+  "file": "server.js",
+  "mode": "javascript",
+  "template": "const express = require('express');\n\nconst app = express();\napp.set('view engine', 'ejs');\napp.use(express.static('public'));\napp.use(express.urlencoded({ extended: false }));\n\napp.get('/', (req, res) => {\n  res.render('index', { title: 'Hello, Express!' });\n});\n\napp.post('/hello', (req, res) => {\n  res.render('hello', { name: req.body.name || 'stranger' });\n});\n\napp.get('/api/time', (req, res) => {\n  res.json({ now: new Date().toISOString() });\n});\n\napp.listen(3000, () => console.log('Listening on port 3000'));\n",
+  "files": [
+   {
+    "name": "server.js",
+    "content": "const express = require('express');\n\nconst app = express();\napp.set('view engine', 'ejs');\napp.use(express.static('public'));\napp.use(express.urlencoded({ extended: false }));\n\napp.get('/', (req, res) => {\n  res.render('index', { title: 'Hello, Express!' });\n});\n\napp.post('/hello', (req, res) => {\n  res.render('hello', { name: req.body.name || 'stranger' });\n});\n\napp.get('/api/time', (req, res) => {\n  res.json({ now: new Date().toISOString() });\n});\n\napp.listen(3000, () => console.log('Listening on port 3000'));\n"
+   },
+   {
+    "name": "views/index.ejs",
+    "content": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title><%= title %></title>\n  <link rel=\"stylesheet\" href=\"/style.css\">\n</head>\n<body>\n  <h1><%= title %></h1>\n  <p>Each page you open here runs server.js in the sandbox.</p>\n  <form method=\"post\" action=\"/hello\">\n    <input name=\"name\" placeholder=\"Your name\">\n    <button>Say hello</button>\n  </form>\n  <p><button id=\"time\" type=\"button\">Ask the API for the time</button> <span id=\"now\"></span></p>\n  <script src=\"/app.js\"></script>\n</body>\n</html>\n"
+   },
+   {
+    "name": "views/hello.ejs",
+    "content": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Hello</title>\n  <link rel=\"stylesheet\" href=\"/style.css\">\n</head>\n<body>\n  <h1>Hello, <%= name %>!</h1>\n  <p><a href=\"/\">Back</a></p>\n</body>\n</html>\n"
+   },
+   {
+    "name": "public/style.css",
+    "content": "body {\n  font-family: system-ui, sans-serif;\n  max-width: 640px;\n  margin: 40px auto;\n  padding: 0 16px;\n  color: #15233a;\n  background: #edf0f4;\n}\n\nnav a {\n  margin-right: 12px;\n}\n\nform {\n  display: flex;\n  gap: 8px;\n}\n\ninput,\nbutton {\n  padding: 8px 12px;\n  border-radius: 8px;\n  font: inherit;\n}\n\nbutton {\n  border: 0;\n  background: #f2b630;\n  font-weight: 600;\n  cursor: pointer;\n}\n"
+   },
+   {
+    "name": "public/app.js",
+    "content": "document.getElementById('time').addEventListener('click', async () => {\n  const response = await fetch('/api/time');\n  const data = await response.json();\n  document.getElementById('now').textContent = data.now;\n});\n"
+   }
+  ],
+  "group": "framework"
+ }
+]

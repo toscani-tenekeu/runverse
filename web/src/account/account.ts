@@ -1,3 +1,4 @@
+import { query } from '@solidjs/router';
 import { rememberLink, type SharedLink } from '../links';
 import { load } from '../storage';
 
@@ -23,7 +24,8 @@ export async function getAccount(): Promise<AccountInfo | null> {
   return res.json() as Promise<AccountInfo>;
 }
 
-export const accountQuery = { queryKey: ['account'], queryFn: getAccount, staleTime: 30_000, refetchInterval: 60_000, retry: false };
+/** Cached for @solidjs/router; AccountBadge revalidates it every minute. */
+export const accountQuery = query(getAccount, 'account');
 
 let synced: Promise<void> | null = null;
 /**

@@ -10,10 +10,10 @@ An open-source code playground for languages and frameworks, that you can host y
 Run a quick program in one of 24 languages, or start a real Laravel, React or Django project with a terminal, a database and a live preview.
 
 [![Live demo](https://img.shields.io/badge/demo-runverse.kmerhosting.com-F2B630?style=flat-square)](https://runverse.kmerhosting.com)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/toscani-tenekeu/runverse/blob/main/LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](https://github.com/toscani-tenekeu/runverse/blob/main/LICENSE)
 [![Docker Compose](https://img.shields.io/badge/docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](#self-host)
-[![Node.js](https://img.shields.io/badge/node-24-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](api)
-[![React](https://img.shields.io/badge/react-19-61DAFB?style=flat-square&logo=react&logoColor=black)](web)
+[![Rust](https://img.shields.io/badge/rust-axum-B7410E?style=flat-square&logo=rust&logoColor=white)](server)
+[![SolidJS](https://img.shields.io/badge/solidjs-1.9-2C4F7C?style=flat-square&logo=solid&logoColor=white)](web)
 [![Bun](https://img.shields.io/badge/built%20with-bun-000000?style=flat-square&logo=bun&logoColor=white)](web)
 
 [Try it](https://runverse.kmerhosting.com/editor) | [Self-host](#self-host) | [Report a bug](https://github.com/toscani-tenekeu/runverse/issues/new)
@@ -197,10 +197,10 @@ Copy `.env.example` to `.env` and change what you need:
 
 Meant for the hosted service; leave them off on your own server. With `FUEL_TOPUPS=true` (or `HOSTED_PLANS=true`) and the KmerHosting settings below, Runverse:
 
-- lets visitors sign in with a KmerHosting account (`/api/account`, also at `/account`). Every account has a plan: Runverse 1 ($0, 50 Compute Fuel per day), Runverse 2 ($6 a month, 9,000) or Runverse 3 ($25 a month, 45,000). Plans, prices and limits are in [`api/src/fuel/plans.ts`](api/src/fuel/plans.ts). Projects made while signed in belong to the account (any browser can open them) and get the plan's limits: size, disk, kept and running projects, sleep delay, database memory and disk;
+- lets visitors sign in with a KmerHosting account (`/api/account`, also at `/account`). Every account has a plan: Runverse 1 ($0, 50 Compute Fuel per day), Runverse 2 ($6 a month, 9,000) or Runverse 3 ($25 a month, 45,000). Plans, prices and limits are in [`server/src/fuel/plans.rs`](server/src/fuel/plans.rs). Projects made while signed in belong to the account (any browser can open them) and get the plan's limits: size, disk, kept and running projects, sleep delay, database memory and disk;
 - keeps the editor open without sign-in as an anonymous demo: 20 Compute Fuel per day per address (IPv6 per /64), kept as a keyed hash for 3 days. An anonymous project is paid by the address that created it;
 - meters every running project (workspace and databases) each minute, and every snippet run: Compute Fuel = vCPU-minutes used + 20 x GB-hours of memory reserved + 50 x GB sent to the internet. Data sent out is read from each project's bridge (`/sys/devices/virtual/net`, mounted read-only), so traffic to the project's own databases is not counted, plus what its previews send. Usage takes from the period's allowance first, then from bought fuel (which never expires), and never goes below zero. When the tank is empty, projects stop and runs pause; files are kept;
-- takes payments through the KmerHosting charge-request API: the customer approves every payment (a month of a plan, or a top-up of `FUEL_PACK_FUEL` for `FUEL_PACK_USD_MICROS`, on paid plans only) on the KmerHosting dashboard. Nothing is charged automatically: the renewal opens 7 days before a month ends, and an account not renewed within 3 days after goes back to Runverse 1. It needs a merchant key and an OAuth client registered by KmerHosting (the contract is at the top of [`api/src/fuel/kmerhosting.ts`](api/src/fuel/kmerhosting.ts)). A refund on KmerHosting does not take anything back in Runverse.
+- takes payments through the KmerHosting charge-request API: the customer approves every payment (a month of a plan, or a top-up of `FUEL_PACK_FUEL` for `FUEL_PACK_USD_MICROS`, on paid plans only) on the KmerHosting dashboard. Nothing is charged automatically: the renewal opens 7 days before a month ends, and an account not renewed within 3 days after goes back to Runverse 1. It needs a merchant key and an OAuth client registered by KmerHosting (the contract is at the top of [`server/src/fuel/kmerhosting.rs`](server/src/fuel/kmerhosting.rs)). A refund on KmerHosting does not take anything back in Runverse.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -224,9 +224,9 @@ Installed languages and share links live in Docker volumes, and project files in
 
 ```
 browser ──▶ frontend (nginx) ──▶ /           redirects to the editor (landing page if enabled)
-                             ├─▶ /editor/*   React app (builds frontend framework projects itself)
+                             ├─▶ /editor/*   SolidJS app (builds frontend framework projects itself)
                              ├─▶ /app/vendor React, Vue, Svelte… served to the preview
-                             ├─▶ /api/*  ──▶ api (Node + Fastify) ──▶ piston (sandbox: languages and quick framework starters)
+                             ├─▶ /api/*  ──▶ api (Rust, axum) ──▶ piston (sandbox: languages and quick framework starters)
                              │                     ├─ SQLite (share links)
                              │                     └─ Docker ──▶ one gVisor container per project
                              │                                   └─ database containers (mariadb, postgres, mongo, redis)
@@ -236,25 +236,26 @@ browser ──▶ frontend (nginx) ──▶ /           redirects to the editor
 | Path | What |
 |---|---|
 | [`landing/`](landing) | The landing page, plain HTML, CSS and JS. Only served when `RUNVERSE_LANDING=true` |
-| [`web/`](web) | The editor: React 19, TanStack Router and Query, CodeMirror 6, built with Bun and Vite |
-| [`api/`](api) | Fastify on Node 24: runs code through Piston, stores share links, handles sign-in and rate limits. `api/src/workspace/` runs projects (containers, files, terminals, preview proxy), `api/src/db/` their databases |
+| [`web/`](web) | The editor: SolidJS and TypeScript, Solid Router, CodeMirror 6, built with Bun and Vite ([conventions](web/CONVENTIONS.md)) |
+| [`server/`](server) | The API in Rust (axum, tokio, rusqlite): runs code through Piston, stores share links, handles sign-in and rate limits. `server/src/workspace/` runs projects (containers, files, terminals, preview proxy), `server/src/db/` their databases ([module map](server/MODULES.md)) |
 | [`piston/`](piston) | Piston's image with a larger request size limit |
 | [`docker/workspace/`](docker/workspace) | The image every project runs in, and the scripts that build the templates |
 | [`docker-compose.yml`](docker-compose.yml) | The `frontend`, `api` and `piston` services |
 | [`docker-compose.workspaces.yml`](docker-compose.workspaces.yml) | What the `api` service needs for projects |
 
-Language metadata (names, starter code, Piston packages) lives in [`api/src/languages.ts`](api/src/languages.ts), the quick framework starters in [`api/src/frameworks.ts`](api/src/frameworks.ts), and the project templates in [`api/src/workspace/templates.ts`](api/src/workspace/templates.ts). Backend frameworks answer requests through the harnesses in [`api/src/harness.ts`](api/src/harness.ts); frontend projects are built by [`web/src/bundler.ts`](web/src/bundler.ts).
+Language metadata (names, starter code, Piston packages) lives in [`server/src/languages.rs`](server/src/languages.rs), the quick framework starters in [`server/src/frameworks.rs`](server/src/frameworks.rs), and the project templates in [`server/src/workspace/templates.rs`](server/src/workspace/templates.rs). Backend frameworks answer requests through the harnesses in [`server/src/harness.rs`](server/src/harness.rs); frontend projects are built by [`web/src/bundler.ts`](web/src/bundler.ts).
 
 ## Development
 
 ```bash
 docker compose up -d                   # Piston + API (+ frontend)
 cd web && bun install && bun run dev   # the Vite dev server proxies /api to localhost:8085 (or $API_URL)
+cd server && cargo test                # the API: cargo build, cargo clippy --all-targets -- -D warnings, cargo test
 ```
 
 ## Releases
 
-The version lives in [`VERSION`](VERSION) (semver); the release script keeps `api/package.json` and `web/package.json` in step with it.
+The version lives in [`VERSION`](VERSION) (semver); the release script keeps `server/Cargo.toml` and `web/package.json` in step with it.
 
 ```bash
 ./scripts/release.sh patch --dry-run   # show the next version and its changelog section, change nothing
@@ -280,4 +281,4 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](https://github.com/
 
 ## License
 
-Runverse is open-source software under the [MIT License](https://github.com/toscani-tenekeu/runverse/blob/main/LICENSE).
+Runverse is free software under the [GNU Affero General Public License v3.0](https://github.com/toscani-tenekeu/runverse/blob/main/LICENSE) (AGPL-3.0-or-later). If you run a modified version for others over a network, you must offer them its source code.

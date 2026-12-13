@@ -1,0 +1,27 @@
+/* Start page, /editor (StartPage.tsx). */
+.start { height: 100svh; overflow-y: auto; background: var(--chrome); }
+.start-inner { display: grid; gap: var(--sp-6); max-width: 896px; margin: 0 auto; padding: 48px var(--sp-5); }
+.start-inner > h1 { margin: 0; font-size: calc(1.5 * 15px); font-weight: 600; letter-spacing: -0.01em; }
+
+.start-group { display: grid; gap: var(--sp-3); }
+.start-group > h2 { display: flex; align-items: baseline; gap: var(--sp-2); margin: 0; }
+.start-group-title { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.start-group-text { font-size: var(--fs-xs); font-weight: 400; color: var(--text-muted); }
+
+.start-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--sp-2);
+  margin: 0; padding: 0; list-style: none;
+}
+.start-card {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; padding: 10px var(--sp-3);
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+.start-card > .file-icon { grid-row: span 2; width: 24px; height: 24px; }
+.start-card > strong { font-size: var(--fs-sm); font-weight: 500; }
+.start-card > span { min-width: 0; font-size: var(--fs-xs); color: var(--text-muted); }
+a.start-card:hover { border-color: color-mix(in srgb, var(--brand) 60%, transparent); background: var(--layer-hover); }
+.start-card.is-missing { background: transparent; border-style: dashed; opacity: 0.6; }
+.start-card.is-missing > .file-icon { filter: grayscale(1); }
+
+.start-projects { display: grid; gap: var(--sp-6); scroll-margin-top: var(--sp-5); }
