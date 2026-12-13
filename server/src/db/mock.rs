@@ -38,20 +38,20 @@ impl Gen {
 
 // ---- small fakers (what faker.js had and the `fake` crate lacks) ----
 
-fn int(min: i64, max: i64) -> i64 {
+pub(super) fn int(min: i64, max: i64) -> i64 {
     if max <= min { min } else { rand::random_range(min..=max) }
 }
 
-fn boolean() -> bool {
+pub(super) fn boolean() -> bool {
     rand::random_bool(0.5)
 }
 
-fn pick<T: Clone>(list: &[T]) -> T {
+pub(super) fn pick<T: Clone>(list: &[T]) -> T {
     list.choose(&mut rand::rng()).cloned().expect("non-empty list")
 }
 
 /// `faker.helpers.arrayElements(list, n)`: `n` distinct elements in random order.
-fn pick_n<T: Clone>(list: &[T], n: usize) -> Vec<T> {
+pub(super) fn pick_n<T: Clone>(list: &[T], n: usize) -> Vec<T> {
     let mut v = list.to_vec();
     v.shuffle(&mut rand::rng());
     v.truncate(n);
@@ -59,13 +59,13 @@ fn pick_n<T: Clone>(list: &[T], n: usize) -> Vec<T> {
 }
 
 /// `faker.number.float({ min, max, fractionDigits })`.
-fn float(min: f64, max: f64, digits: u32) -> f64 {
+pub(super) fn float(min: f64, max: f64, digits: u32) -> f64 {
     let scale = 10f64.powi(digits as i32);
     let (lo, hi) = ((min * scale).ceil() as i64, (max * scale).floor() as i64);
     int(lo, hi.max(lo)) as f64 / scale
 }
 
-fn json_num(f: f64) -> Value {
+pub(super) fn json_num(f: f64) -> Value {
     if f.fract() == 0.0 && f.abs() < 9e15 { json!(f as i64) } else { json!(f) }
 }
 
@@ -93,21 +93,21 @@ fn capitalize(s: &str) -> String {
     c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
-fn words(min: usize, max: usize) -> String {
+pub(super) fn words(min: usize, max: usize) -> String {
     Words(min..max + 1).fake::<Vec<String>>().join(" ")
 }
 
 /// `faker.lorem.sentence()`: capitalised, ending with a period.
-fn sentence(min: usize, max: usize) -> String {
+pub(super) fn sentence(min: usize, max: usize) -> String {
     capitalize(&words(min, max)) + "."
 }
 
 /// `faker.lorem.paragraph()`: three sentences.
-fn paragraph() -> String {
+pub(super) fn paragraph() -> String {
     (0..3).map(|_| sentence(3, 10)).collect::<Vec<_>>().join(" ")
 }
 
-fn full_name() -> String {
+pub(super) fn full_name() -> String {
     format!("{} {}", FirstName().fake::<String>(), LastName().fake::<String>())
 }
 
@@ -123,16 +123,26 @@ fn email() -> String {
 }
 
 /// `faker.phone.number({ style: 'international' })`: E.164.
-fn phone() -> String {
+pub(super) fn phone() -> String {
     format!("+1{}{}", int(201, 989), int(2_000_000, 9_999_999))
 }
 
-fn street_address() -> String {
+pub(super) fn street_address() -> String {
     format!("{} {}", BuildingNumber().fake::<String>(), StreetName().fake::<String>())
 }
 
 fn url() -> String {
     format!("https://{}.{}", Word().fake::<String>().to_lowercase(), DomainSuffix().fake::<String>())
+}
+
+/// `faker.commerce.productName()`.
+pub(super) fn product_name() -> String {
+    format!("{} {} {}", pick(PRODUCT_ADJECTIVES), pick(PRODUCT_MATERIALS), pick(PRODUCTS))
+}
+
+/// `faker.commerce.department()`.
+pub(super) fn department() -> String {
+    pick(DEPARTMENTS).to_string()
 }
 
 const PRODUCT_ADJECTIVES: &[&str] =
@@ -167,13 +177,13 @@ fn now_ms() -> i64 {
 }
 
 /// `faker.date.recent({ days })`, in ms since the epoch.
-fn recent(days: i64) -> i64 {
+pub(super) fn recent(days: i64) -> i64 {
     let now = now_ms();
     int(now - days * DAY_MS, now)
 }
 
 /// `faker.date.past({ years })`.
-fn past(years: i64) -> i64 {
+pub(super) fn past(years: i64) -> i64 {
     recent(years * 365)
 }
 
@@ -278,10 +288,10 @@ pub fn by_name(raw_name: &str) -> Option<Gen> {
         return s(|| JobTitle().fake());
     }
     if has(&["product", "product_name", "item", "item_name"]) {
-        return s(|| format!("{} {} {}", pick(PRODUCT_ADJECTIVES), pick(PRODUCT_MATERIALS), pick(PRODUCTS)));
+        return s(product_name);
     }
     if has(&["category", "department", "genre"]) {
-        return s(|| pick(DEPARTMENTS).to_string());
+        return s(department);
     }
     if has(&["sku", "barcode", "code", "reference", "ref"]) {
         return Some(Gen::new(|i| json!(format!("{}-{}", chars_from(ALPHA_UPPER, 3), 10000 + i))));
@@ -558,7 +568,7 @@ pub async fn mock_rows(s: &mut dyn Session, db: &str, table: &str, count: f64) -
 // ---- documents (MongoDB) ----
 
 /// A JavaScript value as the Node driver stores it: integers that fit in 32 bits as Int32, other numbers as Double.
-fn to_bson(v: Value) -> Bson {
+pub(super) fn to_bson(v: Value) -> Bson {
     match v {
         Value::Null => Bson::Null,
         Value::Bool(b) => Bson::Boolean(b),
