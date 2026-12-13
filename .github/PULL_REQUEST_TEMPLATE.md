@@ -4,6 +4,6 @@
 
 ## How I tested it
 
-- [ ] `web` and `api` build
+- [ ] `web` builds, and `server` passes `cargo clippy --all-targets -- -D warnings` and `cargo test`
 - [ ] `./scripts/smoke.sh` passes for the languages I touched
 - [ ] Screenshot added for UI changes
