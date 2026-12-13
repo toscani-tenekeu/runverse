@@ -1,0 +1,227 @@
+/* Project screens: the start page's "New project" and "My projects", the project workspace, its explorer,
+   terminals and dialogs. Every value comes from the tokens in index.css. */
+
+.project-spacer { flex: 1; }
+
+/* ==== Start page: New project / My projects ==================================== */
+.new-project, .my-projects { display: grid; gap: 12px; scroll-margin-top: 24px; }
+.project-heading {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: var(--fs-xs); font-weight: 400;
+}
+.my-projects .project-heading { align-items: center; }
+.project-heading-title { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.field.keep-select { width: auto; height: 24px; padding: 0 4px; font-size: var(--fs-xs); }
+
+.template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.template-card {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 2px;
+  width: 100%; padding: 10px 12px; text-align: left; background: var(--bg);
+  border: 1px solid var(--border); border-radius: var(--r-md);
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+.template-card:hover { border-color: color-mix(in srgb, var(--brand) 60%, transparent); background: var(--layer-hover); }
+.template-card:disabled { opacity: 0.6; pointer-events: none; }
+.template-icon { grid-row: span 2; width: 24px; height: 24px; }
+.template-name { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
+.template-name > svg { width: 14px; height: 14px; }
+.template-description { font-size: var(--fs-xs); color: var(--text-muted); }
+
+.projects-empty {
+  display: grid; justify-items: start; gap: 8px; padding: 16px; font-size: var(--fs-xs);
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
+}
+.projects-empty-title { font-size: 13px; font-weight: 500; }
+.projects-empty .btn { margin-top: 4px; }
+
+.project-list { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); }
+.project-row {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 4px; padding: 10px 12px;
+}
+.project-row + .project-row { border-top: 1px solid var(--border); }
+.project-row-icon { width: 24px; height: 24px; }
+.project-row-main { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.project-row-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.project-row-name { font-size: 13px; font-weight: 500; }
+.project-row-name.is-link:hover { color: var(--brand); }
+.project-row-id { font-family: var(--mono); font-size: var(--fs-xs); color: var(--helper); }
+.project-row-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 2px; font-size: var(--fs-xs); color: var(--text-muted); }
+.project-row-state { display: inline-flex; align-items: center; gap: 6px; }
+.project-row-actions { display: flex; align-items: center; gap: 2px; }
+.project-open { margin-left: 4px; padding: 0 12px; }
+
+/* ==== Dialogs =================================================================== */
+.project-dialog-text { font-size: var(--fs-sm); }
+.project-dialog-body { display: grid; gap: 12px; }
+.project-dialog-body.is-roomy { gap: 16px; }
+.project-dialog-note { font-size: var(--fs-xs); }
+.project-dialog-error { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--bad); }
+.key-field { display: grid; gap: 4px; }
+.key-value {
+  padding: 6px 10px; font-size: var(--fs-xs); background: var(--layer);
+  border: 1px solid var(--border); border-radius: var(--r-md);
+}
+.key-value.is-key { word-break: break-all; user-select: all; }
+.key-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.extend-options { display: grid; gap: 6px; }
+.extend-option {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 13px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--r-md); transition: background-color var(--fast) var(--ease);
+}
+.extend-option:hover { background: var(--layer-hover); }
+.extend-option.is-picked { border-color: var(--brand); background: var(--brand-soft); }
+.extend-option.is-disabled { pointer-events: none; opacity: 0.5; }
+.extend-option input { accent-color: var(--brand); }
+.extend-label { flex: 1; font-weight: 500; }
+.extend-until { font-size: var(--fs-xs); color: var(--text-muted); }
+
+.dev-default { justify-self: start; font-size: var(--fs-xs); color: var(--link); }
+.dev-default:hover { color: var(--brand-hover); }
+.dev-autostart { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.dev-autostart-text { display: grid; gap: 2px; font-size: 13px; }
+.dev-autostart-text .muted { font-size: var(--fs-xs); }
+.dev-autostart-title { font-weight: 500; }
+
+/* ==== Workspace frame ============================================================ */
+.project-centered {
+  display: flex; align-items: center; justify-content: center; gap: 8px; height: 100svh;
+  background: var(--chrome); color: var(--text-muted); font-size: var(--fs-sm);
+}
+.project-centered > svg { width: 20px; height: 20px; }
+
+.project { display: flex; flex-direction: column; height: 100svh; background: var(--bg); }
+
+.project-header {
+  display: flex; flex-shrink: 0; align-items: center; gap: 4px; height: 44px; padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--border); background: var(--bg);
+}
+.project-home {
+  display: flex; align-items: center; gap: 8px; height: 32px; margin-right: 4px; padding: 0 6px;
+  border-radius: var(--r-md); transition: background-color var(--fast) var(--ease);
+}
+.project-home:hover { background: var(--layer-hover); }
+.project-logo { width: 20px; height: 20px; }
+.project-home-name { font-size: var(--fs-md); font-weight: 600; }
+.project-status { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font-size: var(--fs-xs); color: var(--text-muted); }
+.project-expiry { display: none; height: 28px; padding: 0 6px; font-size: var(--fs-xs); line-height: 28px; color: var(--helper); border-radius: var(--r-md); }
+.project-expiry.is-button:hover { background: var(--layer-hover); color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.project-account { margin-right: 4px; }
+.project-layout { display: none; margin-right: 4px; }
+.project-divider { width: 1px; height: 20px; margin: 0 6px; align-self: center; background: var(--border); }
+.project-actions { display: flex; align-items: center; gap: 4px; }
+.project-readonly { display: none; font-size: var(--fs-xs); }
+.project-run { height: 32px; margin-left: 6px; padding: 0 14px; font-weight: 600; }
+.project-run > .is-filled { fill: currentColor; }
+@media (min-width: 640px) { .project-home-name { display: inline; } }
+@media (max-width: 639px) { .project-home-name { display: none; } }
+@media (min-width: 768px) { .project-layout { display: flex; } .project-readonly { display: inline; } }
+@media (min-width: 1024px) { .project-expiry { display: inline; } }
+
+.project-banner {
+  display: flex; align-items: center; gap: 12px; padding: 8px 16px; font-size: var(--fs-sm);
+  border-bottom: 1px solid var(--border); background: var(--layer);
+}
+.project-banner.is-error { background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.project-banner-text { flex: 1; }
+.project-banner-link { flex-shrink: 0; padding: 4px 8px; font-weight: 500; color: var(--brand); border-radius: var(--r-md); }
+.project-banner-link:hover { background: var(--layer-hover); }
+
+.project-body { display: flex; flex: 1; min-height: 0; }
+.project-activity {
+  display: flex; flex-direction: column; align-items: stretch; flex-shrink: 0; width: 48px;
+  border-right: 1px solid var(--border); background: var(--bg);
+}
+.project-work { position: relative; display: flex; flex: 1; min-width: 0; }
+.project-panels { min-width: 0; }
+.project-db { position: absolute; inset: 0; z-index: 10; }
+
+.project-footer {
+  display: flex; flex-shrink: 0; align-items: center; gap: 4px; height: 28px; padding: 0 8px;
+  border-top: 1px solid var(--border); background: var(--layer); font-size: var(--fs-xs); color: var(--text-muted);
+}
+.project-saved { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; }
+.project-saved > svg { width: 12px; height: 12px; }
+.project-cursor { padding: 0 6px; font-variant-numeric: tabular-nums; }
+.project-footer-name { padding: 0 6px; }
+
+/* ==== Editor ===================================================================== */
+.project-editor { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg); }
+.project-editor-body { flex: 1; min-height: 0; }
+.project-empty { display: flex; align-items: center; justify-content: center; height: 100%; font-size: var(--fs-sm); }
+.project-note { padding: 16px; font-size: var(--fs-sm); }
+
+/* ==== Preview ==================================================================== */
+.project-preview { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--chrome); }
+.preview-bar { display: flex; flex-shrink: 0; align-items: center; gap: 4px; height: 36px; padding: 0 8px; border-bottom: 1px solid var(--border); }
+.preview-label { padding: 0 4px; }
+.field.preview-port, .field.preview-path { height: 28px; font-size: var(--fs-xs); background: var(--layer); }
+.field.preview-port { width: auto; padding: 0 6px; }
+.field.preview-path { flex: 1; min-width: 0; }
+.preview-body { flex: 1; min-height: 0; background: #fff; }
+.preview-note { height: 100%; padding: 16px; font-size: var(--fs-sm); background: var(--chrome); }
+.preview-empty {
+  display: grid; align-content: center; justify-items: center; gap: 12px; height: 100%; padding: 16px;
+  text-align: center; font-size: var(--fs-sm); background: var(--chrome);
+}
+.preview-link { font-size: var(--fs-xs); color: var(--link); }
+.preview-link:hover { color: var(--brand-hover); }
+.preview-frame { display: block; width: 100%; height: 100%; border: 0; }
+
+/* ==== Dev server bar (above the "dev server" terminal tab) ======================= */
+.dev-bar {
+  display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
+  border-bottom: 1px solid var(--border); background: var(--layer); font-size: var(--fs-xs);
+}
+.dev-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.dev-command { flex: 1; color: var(--text-muted); }
+.dev-autostart-hint { display: none; }
+@media (min-width: 640px) { .dev-autostart-hint { display: inline; } }
+
+/* ==== Explorer =================================================================== */
+.project-explorer { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--chrome); }
+.explorer-top { display: flex; flex-shrink: 0; align-items: center; height: 36px; padding: 0 12px; }
+.explorer-head {
+  display: flex; flex-shrink: 0; align-items: center; gap: 2px; height: 32px; padding: 0 8px 0 12px;
+  font-size: var(--fs-sm); font-weight: 600;
+}
+.explorer-title { flex: 1; }
+.explorer-uploading { width: 14px; height: 14px; color: var(--text-muted); }
+.explorer-tree { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 0 24px; font-size: var(--fs-sm); }
+.explorer-menu { width: 208px; }
+.project-explorer .file-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.project-explorer .file-icon.is-heavy { opacity: 0.6; }
+.tree-chevron { width: 14px; height: 14px; color: var(--text-muted); transition: transform var(--fast) var(--ease); }
+.tree-chevron.is-open { transform: rotate(90deg); }
+.tree-chevron-space { width: 14px; flex-shrink: 0; }
+.is-link-entry { opacity: 0.6; }
+.tree-note { height: 28px; line-height: 28px; font-size: var(--fs-xs); color: var(--helper); }
+.tree-note.is-empty { font-style: italic; }
+.tree-note.is-error { color: var(--bad); }
+.tree-note.is-loading { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
+.tree-note.is-loading > svg { width: 12px; height: 12px; }
+
+/* ==== Terminals ================================================================== */
+.pty { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg); }
+.pty-tabs {
+  display: flex; flex-shrink: 0; align-items: center; gap: 4px; height: 36px; padding: 0 8px 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+.pty-tab { position: relative; display: flex; align-items: center; height: 100%; font-size: var(--fs-xs); color: var(--text-muted); }
+.pty-tab.is-active { color: var(--text); font-weight: 600; }
+.pty-tab.is-active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); }
+.pty-tab-button { height: 100%; padding: 0 10px; outline: none; }
+.pty-tab-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pty-tab-close {
+  display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-right: 4px;
+  border-radius: var(--r-xs); opacity: 0; transition: opacity var(--fast) var(--ease);
+}
+.pty-tab:hover .pty-tab-close { opacity: 0.8; }
+.pty-tab-close:focus-visible { opacity: 1; }
+.pty-tab-close:hover { background: var(--layer-hover); }
+.pty-tab-close > svg { width: 12px; height: 12px; }
+.pty-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.pty-note { padding: 16px; font-size: var(--fs-sm); }
+/* Padding sits on this outer box, never on the terminal's own parent (the fit addon measures that one). */
+.pty-shell { position: absolute; inset: 0; overflow: hidden; padding: 4px 0 4px 8px; }
+.pty-shell.is-hidden { visibility: hidden; }
+.pty-host { width: 100%; height: 100%; }
