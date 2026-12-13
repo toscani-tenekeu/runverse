@@ -112,13 +112,13 @@ fn parent_of(rel: &str) -> &str {
 }
 
 /// The project folder, resolved. 404 "This workspace has no files." when it is not there.
-async fn real_root(id: &str) -> Result<PathBuf, FsError> {
-    tokio::fs::canonicalize(project_dir(id)).await.map_err(|_| FsError::new(404, "This workspace has no files."))
+async fn real_root(project: &Path) -> Result<PathBuf, FsError> {
+    tokio::fs::canonicalize(project).await.map_err(|_| FsError::new(404, "This workspace has no files."))
 }
 
 /// Absolute path of `rel` in workspace `id`, with its parent folders resolved and checked: `(root, abs)`.
-async fn resolve_parent(id: &str, rel: &str) -> Result<(PathBuf, PathBuf), FsError> {
-    let root = real_root(id).await?;
+async fn resolve_parent(project: &Path, rel: &str) -> Result<(PathBuf, PathBuf), FsError> {
+    let root = real_root(project).await?;
     if rel.is_empty() {
         return Ok((root.clone(), root));
     }
@@ -165,8 +165,8 @@ fn locale_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     collation_key(a).cmp(&collation_key(b)).then_with(|| a.cmp(b))
 }
 
-pub async fn list(id: &str, rel: &str) -> Result<Listing, FsError> {
-    let (root, abs) = resolve_parent(id, rel).await?;
+pub(crate) async fn list_at(project: &Path, rel: &str) -> Result<Listing, FsError> {
+    let (root, abs) = resolve_parent(project, rel).await?;
     let real = tokio::fs::canonicalize(&abs).await.map_err(|_| FsError::new(404, "Folder not found."))?;
     if !inside(&root, &real) {
         return Err(FsError::outside());
@@ -219,11 +219,11 @@ fn mtime_ms(meta: &std::fs::Metadata) -> f64 {
     meta.mtime() as f64 * 1000.0 + meta.mtime_nsec() as f64 / 1e6
 }
 
-pub async fn read_file(id: &str, rel: &str) -> Result<FileContent, FsError> {
+pub(crate) async fn read_file_at(project: &Path, rel: &str) -> Result<FileContent, FsError> {
     if rel.is_empty() {
         return Err(FsError::new(400, "Pick a file."));
     }
-    let (root, abs) = resolve_parent(id, rel).await?;
+    let (root, abs) = resolve_parent(project, rel).await?;
     let mut f = tokio::fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NONBLOCK)
@@ -248,8 +248,8 @@ pub async fn read_file(id: &str, rel: &str) -> Result<FileContent, FsError> {
 }
 
 /// mkdir -p for the folders above `rel`, refusing to go through symlinks.
-async fn ensure_parents(id: &str, rel: &str) -> Result<(), FsError> {
-    let mut cur = real_root(id).await?;
+async fn ensure_parents(project: &Path, rel: &str) -> Result<(), FsError> {
+    let mut cur = real_root(project).await?;
     let parts: Vec<&str> = rel.split('/').collect();
     for p in &parts[..parts.len().saturating_sub(1)] {
         cur.push(p);
@@ -276,12 +276,12 @@ fn full() -> FsError {
 }
 
 /// Returns the new modification time (`{ mtime }`).
-pub async fn write_file(id: &str, rel: &str, data: &[u8]) -> Result<f64, FsError> {
+pub(crate) async fn write_file_at(project: &Path, rel: &str, data: &[u8]) -> Result<f64, FsError> {
     if rel.is_empty() {
         return Err(FsError::new(400, "Pick a file."));
     }
-    ensure_parents(id, rel).await?;
-    let (root, abs) = resolve_parent(id, rel).await?;
+    ensure_parents(project, rel).await?;
+    let (root, abs) = resolve_parent(project, rel).await?;
     if let Ok(existing) = tokio::fs::symlink_metadata(&abs).await
         && !existing.is_file()
     {
@@ -290,6 +290,8 @@ pub async fn write_file(id: &str, rel: &str, data: &[u8]) -> Result<f64, FsError
     let mut f = tokio::fs::OpenOptions::new()
         .write(true)
         .create(true)
+        // Emptied only once the open file is checked (it could be outside the project after a race).
+        .truncate(false)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .mode(0o644)
         .open(&abs)
@@ -304,11 +306,11 @@ pub async fn write_file(id: &str, rel: &str, data: &[u8]) -> Result<f64, FsError
     Ok(mtime_ms(&st))
 }
 
-pub async fn make_dir(id: &str, rel: &str) -> Result<(), FsError> {
+pub(crate) async fn make_dir_at(project: &Path, rel: &str) -> Result<(), FsError> {
     if rel.is_empty() {
         return Err(FsError::new(400, "Name the folder."));
     }
-    let (_, abs) = resolve_parent(id, rel).await?;
+    let (_, abs) = resolve_parent(project, rel).await?;
     tokio::fs::create_dir(&abs).await.map_err(|e| {
         if e.kind() == std::io::ErrorKind::AlreadyExists {
             FsError::new(409, "That already exists.")
@@ -318,26 +320,26 @@ pub async fn make_dir(id: &str, rel: &str) -> Result<(), FsError> {
     })
 }
 
-pub async fn move_path(id: &str, from: &str, to: &str) -> Result<(), FsError> {
+pub(crate) async fn move_path_at(project: &Path, from: &str, to: &str) -> Result<(), FsError> {
     if from.is_empty() || to.is_empty() {
         return Err(FsError::new(400, "Pick what to rename."));
     }
     if to == from || to.starts_with(&format!("{from}/")) {
         return Err(FsError::new(400, "A folder can't go inside itself."));
     }
-    let (_, a) = resolve_parent(id, from).await?;
-    let (_, b) = resolve_parent(id, to).await?;
+    let (_, a) = resolve_parent(project, from).await?;
+    let (_, b) = resolve_parent(project, to).await?;
     if tokio::fs::symlink_metadata(&b).await.is_ok() {
         return Err(FsError::new(409, format!("\u{201c}{to}\u{201d} already exists.")));
     }
     tokio::fs::rename(&a, &b).await.map_err(|_| FsError::new(400, "Could not rename that."))
 }
 
-pub async fn remove(id: &str, rel: &str) -> Result<(), FsError> {
+pub(crate) async fn remove_at(project: &Path, rel: &str) -> Result<(), FsError> {
     if rel.is_empty() {
         return Err(FsError::new(400, "The project folder itself can't be deleted."));
     }
-    let (_, abs) = resolve_parent(id, rel).await?;
+    let (_, abs) = resolve_parent(project, rel).await?;
     // Never follows a symlink: a link is removed, not what it points to.
     let r = match tokio::fs::symlink_metadata(&abs).await {
         Err(_) => return Ok(()),
@@ -352,8 +354,8 @@ pub async fn remove(id: &str, rel: &str) -> Result<(), FsError> {
 
 /// Streams a zip of `rel` (the whole project when empty) into `out`, skipping [`ZIP_SKIP`] folders.
 /// Links are left out. Err (and `out` cut short) on a problem, e.g. 413 past [`MAX_ZIP`].
-pub async fn zip_to(id: &str, rel: &str, mut out: tokio::io::DuplexStream) -> anyhow::Result<()> {
-    let (root, abs) = resolve_parent(id, rel).await?;
+pub(crate) async fn zip_to_at(project: &Path, rel: &str, mut out: tokio::io::DuplexStream) -> anyhow::Result<()> {
+    let (root, abs) = resolve_parent(project, rel).await?;
     let real = tokio::fs::canonicalize(&abs).await?;
     if !inside(&root, &real) {
         return Err(FsError::outside().into());
@@ -366,6 +368,35 @@ pub async fn zip_to(id: &str, rel: &str, mut out: tokio::io::DuplexStream) -> an
     job.await??;
     out.shutdown().await?;
     Ok(())
+}
+
+// The workspace's own folder ($WS_ROOT/ws/<id>/project).
+pub async fn list(id: &str, rel: &str) -> Result<Listing, FsError> {
+    list_at(&project_dir(id), rel).await
+}
+
+pub async fn read_file(id: &str, rel: &str) -> Result<FileContent, FsError> {
+    read_file_at(&project_dir(id), rel).await
+}
+
+pub async fn write_file(id: &str, rel: &str, data: &[u8]) -> Result<f64, FsError> {
+    write_file_at(&project_dir(id), rel, data).await
+}
+
+pub async fn make_dir(id: &str, rel: &str) -> Result<(), FsError> {
+    make_dir_at(&project_dir(id), rel).await
+}
+
+pub async fn move_path(id: &str, from: &str, to: &str) -> Result<(), FsError> {
+    move_path_at(&project_dir(id), from, to).await
+}
+
+pub async fn remove(id: &str, rel: &str) -> Result<(), FsError> {
+    remove_at(&project_dir(id), rel).await
+}
+
+pub async fn zip_to(id: &str, rel: &str, out: tokio::io::DuplexStream) -> anyhow::Result<()> {
+    zip_to_at(&project_dir(id), rel, out).await
 }
 
 /// A `Write` that hands its bytes to the async side.
@@ -498,6 +529,58 @@ mod tests {
         let mut s = String::new();
         f.read_to_string(&mut s).unwrap();
         assert_eq!(s, "hello hello hello");
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[tokio::test]
+    async fn file_operations() {
+        let base = std::env::temp_dir().join(format!("rv-files-{}", crate::util::random_hex(6)));
+        let project = base.join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(base.join("secret"), "outside").unwrap();
+        let p = project.as_path();
+
+        assert_eq!(list_at(&base.join("nope"), "").await.unwrap_err().status, 404);
+        let mtime = write_file_at(p, "src/deep/a.txt", b"hello").await.unwrap();
+        assert!(mtime > 0.0);
+        let f = read_file_at(p, "src/deep/a.txt").await.unwrap();
+        assert_eq!((f.content.as_slice(), f.size, f.binary), (&b"hello"[..], 5, false));
+        write_file_at(p, "bin", &[1, 0, 2]).await.unwrap();
+        assert!(read_file_at(p, "bin").await.unwrap().binary);
+        assert_eq!(read_file_at(p, "").await.unwrap_err(), FsError::new(400, "Pick a file."));
+        assert_eq!(read_file_at(p, "src").await.unwrap_err(), FsError::new(400, "That is not a file."));
+        assert_eq!(read_file_at(p, "missing").await.unwrap_err(), FsError::new(404, "File not found."));
+        assert_eq!(write_file_at(p, "bin/x", b"").await.unwrap_err(), FsError::new(400, "\u{201c}bin\u{201d} is not a folder."));
+
+        // Links: out of the project is refused, inside behaves like its target.
+        std::os::unix::fs::symlink(base.join("secret"), project.join("out")).unwrap();
+        std::os::unix::fs::symlink("src", project.join("src-link")).unwrap();
+        assert_eq!(read_file_at(p, "out").await.unwrap_err().status, 403);
+        assert_eq!(list_at(p, "out/x").await.unwrap_err().status, 403);
+        assert!(write_file_at(p, "out", b"x").await.is_err());
+        assert_eq!(std::fs::read_to_string(base.join("secret")).unwrap(), "outside");
+        assert_eq!(read_file_at(p, "src-link/deep/a.txt").await.unwrap().content, b"hello");
+
+        make_dir_at(p, "node_modules").await.unwrap();
+        assert_eq!(make_dir_at(p, "node_modules").await.unwrap_err(), FsError::new(409, "That already exists."));
+        let l = list_at(p, "").await.unwrap();
+        let names: Vec<(&str, &EntryType)> = l.entries.iter().map(|e| (e.name.as_str(), &e.kind)).collect();
+        assert_eq!(
+            names,
+            [("node_modules", &EntryType::Dir), ("src", &EntryType::Dir), ("src-link", &EntryType::Dir), ("bin", &EntryType::File), ("out", &EntryType::Link)]
+        );
+        assert_eq!(l.entries[0].heavy, Some(true));
+
+        assert_eq!(move_path_at(p, "src", "src/x").await.unwrap_err(), FsError::new(400, "A folder can't go inside itself."));
+        assert_eq!(move_path_at(p, "bin", "src").await.unwrap_err(), FsError::new(409, "\u{201c}src\u{201d} already exists."));
+        move_path_at(p, "bin", "src/bin2").await.unwrap();
+        assert!(project.join("src/bin2").exists());
+        remove_at(p, "out").await.unwrap();
+        assert!(base.join("secret").exists());
+        remove_at(p, "src").await.unwrap();
+        assert!(!project.join("src").exists());
+        remove_at(p, "src").await.unwrap();
+        assert_eq!(remove_at(p, "").await.unwrap_err().status, 400);
         std::fs::remove_dir_all(&base).unwrap();
     }
 }

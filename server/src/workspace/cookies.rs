@@ -241,4 +241,32 @@ mod tests {
         assert_eq!(outbound_cookie("novalue"), None);
         assert_eq!(outbound_cookie(" a = b ;;").map(|c| c.0), Some("a=b".into()));
     }
+
+    fn app() -> AppState {
+        let dir = std::env::temp_dir().join(format!("rv-cookies-{}", crate::util::random_hex(6)));
+        AppState::new(crate::config::Config::for_tests(dir)).unwrap()
+    }
+
+    #[tokio::test]
+    async fn remembers_names() {
+        let app = app();
+        assert!(known_names(&app, "abcdefgh", 5173).is_empty());
+        remember_names(&app, "abcdefgh", 5173, &["a".into(), "b".into()]);
+        remember_names(&app, "abcdefgh", 5173, &["a".into()]);
+        assert_eq!(known_names(&app, "abcdefgh", 5173), ["a".to_string(), "b".to_string()].into());
+        // From the database after the cache is gone (oldest first).
+        app.workspace.cookies.0.lock().unwrap().clear();
+        assert_eq!(known_names(&app, "abcdefgh", 5173).len(), 2);
+        let many: Vec<String> = (0..MAX_NAMES + 5).map(|i| format!("n{i}")).collect();
+        remember_names(&app, "abcdefgh", 5173, &many);
+        let known = known_names(&app, "abcdefgh", 5173);
+        assert_eq!(known.len(), MAX_NAMES);
+        assert!(!known.contains("a") && known.contains(&format!("n{}", MAX_NAMES + 4)));
+        assert!(known_names(&app, "abcdefgh", 3000).is_empty());
+        assert_eq!(forget_orphan_names(&app), MAX_NAMES);
+        assert!(known_names(&app, "abcdefgh", 5173).is_empty());
+        remember_names(&app, "abcdefgh", 80, &["x".into()]);
+        assert_eq!(forget_names(&app, "abcdefgh"), 1);
+        assert!(known_names(&app, "abcdefgh", 80).is_empty());
+    }
 }

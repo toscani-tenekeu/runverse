@@ -16,6 +16,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::config::{WS, container_name, preview_url};
+use super::docker::DEFAULT_TIMEOUT;
 use super::devserver::{DevSettings, copy_dev_settings, default_command, save_dev_settings};
 use super::files::{self, FsError};
 use super::runtime::{self, RuntimeError, WorkspaceRow};
@@ -145,7 +146,7 @@ fn ok(v: Value) -> Response {
 // While the workspace runs, changes go through the container itself: gVisor only tells file watchers
 // (Vite, Next, nodemon, Django's reloader) about changes made inside the sandbox.
 async fn in_container(app: &AppState, id: &str, cmd: &[&str], input: Option<Vec<u8>>) -> Result<(), ApiError> {
-    let r = app.workspace.docker.exec_input(&container_name(id), cmd, input, Duration::from_secs(30)).await.map_err(ApiError::internal)?;
+    let r = app.workspace.docker.exec_input(&container_name(id), cmd, input, DEFAULT_TIMEOUT).await.map_err(ApiError::internal)?;
     if r.code != 0 {
         static PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^(sh|mkdir|mv|rm|cat): ").unwrap());
         let cleaned = PREFIX.replace_all(&r.output, "");
@@ -237,7 +238,7 @@ async fn get_workspace(State(app): State<AppState>, Path(id): Path<String>, head
     })))
 }
 
-async fn delete_workspace(State(app): State<AppState>, Path(id): Path<String>, headers: HeaderMap) -> ApiResult {
+async fn delete_workspace(State(app): State<AppState>, Path(id): Path<String>, headers: HeaderMap, _body: Body) -> ApiResult {
     let w = load(&app, &id, &headers, true)?;
     // Everything goes, dev server settings included. If a step fails, the link is already expired and the reaper finishes the job.
     if let Err(e) = runtime::destroy(&app, &w.id).await {
@@ -308,26 +309,26 @@ async fn claim(State(app): State<AppState>, Path(id): Path<String>, body: Body) 
     Ok(ok(json!({ "id": id, "expiresAt": link.expires_at, "template": { "id": ws.template, "name": name } })))
 }
 
-async fn start(State(app): State<AppState>, Path(id): Path<String>, headers: HeaderMap) -> ApiResult {
+async fn start(State(app): State<AppState>, Path(id): Path<String>, headers: HeaderMap, _body: Body) -> ApiResult {
     let w = load(&app, &id, &headers, true)?;
     runtime::start(&app, &w.id).await.map_err(fail)?;
     Ok(ok(json!({ "running": true })))
 }
 
-async fn stop(State(app): State<AppState>, Path(id): Path<String>, headers: HeaderMap) -> ApiResult {
+async fn stop(State(app): State<AppState>, Path(id): Path<String>, headers: HeaderMap, _body: Body) -> ApiResult {
     let w = load(&app, &id, &headers, true)?;
     runtime::stop(&app, &w.id).await.map_err(fail)?;
     Ok(ok(json!({ "running": false })))
 }
 
-async fn restart(State(app): State<AppState>, Path(id): Path<String>, headers: HeaderMap) -> ApiResult {
+async fn restart(State(app): State<AppState>, Path(id): Path<String>, headers: HeaderMap, _body: Body) -> ApiResult {
     let w = load(&app, &id, &headers, true)?;
     runtime::restart(&app, &w.id).await.map_err(fail)?;
     Ok(ok(json!({ "running": true })))
 }
 
 // Sent every minute while the editor is visible: an open, watched tab is not idle.
-async fn heartbeat(State(app): State<AppState>, Path(id): Path<String>, headers: HeaderMap) -> ApiResult {
+async fn heartbeat(State(app): State<AppState>, Path(id): Path<String>, headers: HeaderMap, _body: Body) -> ApiResult {
     let w = load(&app, &id, &headers, true)?;
     let up = runtime::is_running(&app, &w.id).await.map_err(fail)?;
     // x-rv-active: 0 means the tab is open but nobody typed, clicked or scrolled for a while: not activity.
@@ -476,7 +477,8 @@ async fn fs_op(State(app): State<AppState>, Path(id): Path<String>, headers: Hea
 
 async fn zip(State(app): State<AppState>, Path(id): Path<String>, Query(q): Query<FileQuery>, headers: HeaderMap) -> ApiResult {
     let w = load(&app, &id, &headers, false)?;
-    let path = files::clean(q.path.as_deref()).map_err(fs_fail)?;
+    // Outside the TS's try: a bad path reaches the root error handler (502).
+    let path = files::clean(q.path.as_deref()).map_err(ApiError::internal)?;
     let base = if path.is_empty() { format!("runverse-{}-{}", w.ws.template, w.id) } else { path.rsplit('/').next().unwrap_or(&path).to_string() };
     let name = safe_name(&base);
     let (writer, reader) = tokio::io::duplex(64 * 1024);
@@ -549,4 +551,29 @@ pub async fn workspace_upgrade(app: AppState, req: Request) -> Response {
         return deny(StatusCode::FORBIDDEN);
     }
     super::terminal::handle_terminal(app, id, req).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn helpers() {
+        assert_eq!(safe_name("my file (1).txt"), "my_file__1_.txt");
+        assert_eq!(safe_name("é😀.js"), "___.js");
+        assert_eq!(expiry_ms("30d"), 30 * DAY_MS);
+        assert_eq!(expiry_ms("?"), 7 * DAY_MS);
+        let out = "  sl  local_address rem_address   st\r\n   0: 00000000:1F90 00000000:0000 0A 00000000\r\n   1: 0100007F:1B9E 00000000:0000 0A\r\n   2: 00000000:0050 0100007F:9C40 01\r\n   3: 00000000000000000000000000000000:1435 00000000000000000000000000000000:0000 0A\r\n";
+        assert_eq!(listening_ports(out), vec![5173, 8080]);
+        assert!(is_id("abcd1234") && !is_id("ABCD1234") && !is_id("abc"));
+    }
+
+    #[test]
+    fn extensions() {
+        let now = 1_000 * DAY_MS;
+        assert_eq!(extended(now + DAY_MS, now, 3), (Some(now + 4 * DAY_MS), now + MAX_LIFE_MS));
+        // An expired link counts from now; never past 30 days from now.
+        assert_eq!(extended(now - DAY_MS, now, 30).0, Some(now + MAX_LIFE_MS));
+        assert_eq!(extended(now + MAX_LIFE_MS - 10_000, now, 1).0, None);
+    }
 }

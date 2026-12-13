@@ -571,9 +571,15 @@ pub async fn start(app: &AppState, id: &str) -> Result<(), RuntimeError> {
                 let (a, i) = (app.clone(), id.to_string());
                 // Its own task, so the start finishes even if every caller goes away (like a JS promise).
                 let task = tokio::spawn(async move {
-                    let r = start_now(&a, &i).await;
-                    lock(&a.workspace.runtime.starting).remove(&i);
-                    r
+                    // Forgotten when done, even if the start panics (`finally` in the TS).
+                    struct Done(AppState, String);
+                    impl Drop for Done {
+                        fn drop(&mut self) {
+                            lock(&self.0.workspace.runtime.starting).remove(&self.1);
+                        }
+                    }
+                    let _done = Done(a.clone(), i.clone());
+                    start_now(&a, &i).await
                 });
                 let f: SharedStart = async move { task.await.unwrap_or_else(|e| Err(RuntimeError::other(e))) }.boxed().shared();
                 map.insert(id.to_string(), f.clone());
@@ -1089,7 +1095,7 @@ impl crate::db::files::WorkspaceFiles for DiskFiles {
             let target = format!("/workspace/{rel}");
             let mode = octal(mode);
             let cmd = ["sh", "-c", "mkdir -p -- \"$(dirname -- \"$1\")\" && cat > \"$1\" && chmod \"$2\" \"$1\"", "sh", target.as_str(), mode.as_str()];
-            let r = self.docker.exec_input(&container_name(id), &cmd, Some(data), Duration::from_secs(30)).await?;
+            let r = self.docker.exec_input(&container_name(id), &cmd, Some(data), DEFAULT_TIMEOUT).await?;
             if r.code != 0 {
                 let out = r.output.trim();
                 anyhow::bail!("{}", if out.is_empty() { "Could not write the file." } else { out });

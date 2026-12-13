@@ -292,7 +292,7 @@ pub async fn put_dev(State(app): State<AppState>, Path(id): Path<String>, header
     Ok(json_response(200, &dev_settings(&app, &w.id, &w.ws.template)))
 }
 
-pub async fn dev_action(State(app): State<AppState>, Path((id, action)): Path<(String, String)>, headers: HeaderMap) -> ApiResult {
+pub async fn dev_action(State(app): State<AppState>, Path((id, action)): Path<(String, String)>, headers: HeaderMap, _body: Body) -> ApiResult {
     let w = load(&app, &id, &headers, true)?;
     if !["start", "stop", "restart"].contains(&action.as_str()) {
         return Err(ApiError::new(404, "Unknown action."));
@@ -339,5 +339,21 @@ mod tests {
     #[test]
     fn commands() {
         assert_eq!(one_line("  npm run dev\r\n\n--port 3000 \n"), "npm run dev --port 3000");
+    }
+
+    #[tokio::test]
+    async fn settings() {
+        let dir = std::env::temp_dir().join(format!("rv-dev-{}", crate::util::random_hex(6)));
+        let app = AppState::new(crate::config::Config::for_tests(dir)).unwrap();
+        assert_eq!(dev_settings(&app, "abcdefgh", "flask"), DevSettings { autostart: false, command: default_command("flask") });
+        save_dev_settings(&app, "abcdefgh", &DevSettings { autostart: true, command: "make run".into() });
+        copy_dev_settings(&app, "abcdefgh", "bbbbbbbb");
+        copy_dev_settings(&app, "nothere1", "cccccccc");
+        assert_eq!(dev_settings(&app, "bbbbbbbb", "flask"), DevSettings { autostart: true, command: "make run".into() });
+        assert_eq!(dev_settings(&app, "cccccccc", "go").command, "go run .");
+        forget_dev_settings(&app, "abcdefgh");
+        assert!(!dev_settings(&app, "abcdefgh", "flask").autostart);
+        let body = with_status(&dev_settings(&app, "bbbbbbbb", "flask"), Some(("defaultCommand", json!("x"))), &parse_status("exited 2"));
+        assert_eq!(body.to_string(), r#"{"autostart":true,"command":"make run","defaultCommand":"x","state":"exited","exitCode":2}"#);
     }
 }
