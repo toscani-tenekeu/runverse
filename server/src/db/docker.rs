@@ -55,12 +55,17 @@ impl ContainerInfo {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ContainerSummary {
-    #[serde(rename = "Names", default)]
+    #[serde(rename = "Names", default, deserialize_with = "null_default")]
     pub names: Vec<String>,
-    #[serde(rename = "State", default)]
+    #[serde(rename = "State", default, deserialize_with = "null_default")]
     pub state: String,
-    #[serde(rename = "Labels", default)]
+    #[serde(rename = "Labels", default, deserialize_with = "null_default")]
     pub labels: HashMap<String, String>,
+}
+
+/// A JSON `null` read as the default value (Docker sends `"Labels": null` for some containers).
+fn null_default<'de, D: serde::Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> Result<T, D::Error> {
+    Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
 /// `encodeURIComponent`.
@@ -481,6 +486,14 @@ mod tests {
         let e = transport(DockerError { status: 0, message: "x".into(), io: Some(std::io::ErrorKind::NotFound) });
         assert_eq!(e.downcast_ref::<DbError>().unwrap().status, 503);
         assert_eq!(enc("a b/c:d"), "a%20b%2Fc%3Ad");
+    }
+
+    #[test]
+    fn summaries() {
+        let v: Vec<ContainerSummary> = serde_json::from_str(r#"[{"Names":["/rvw-a-redis"],"State":"running","Labels":null},{"Names":null}]"#).unwrap();
+        assert_eq!(v[0].names, vec!["/rvw-a-redis".to_string()]);
+        assert!(v[0].labels.is_empty());
+        assert!(v[1].names.is_empty() && v[1].state.is_empty());
     }
 
     #[tokio::test]

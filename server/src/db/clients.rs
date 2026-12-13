@@ -452,6 +452,14 @@ mod tests {
         assert_eq!(with_timeout(async { Ok(3) }, Duration::from_secs(1), "x").await.unwrap(), 3);
     }
 
+    /// Sessions hold a `SqliteFile` behind `Send` futures.
+    #[allow(dead_code)]
+    fn sqlite_file_futures_are_send(f: &mut SqliteFile) {
+        fn send<T: Send>(_: T) {}
+        send(f.save());
+        send(f.close());
+    }
+
     #[test]
     fn sqlite_names() {
         for ok in ["database.sqlite", "app.db", "x_1.sqlite3", "a.b.db"] {
