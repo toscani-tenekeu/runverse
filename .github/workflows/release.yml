@@ -1,0 +1,48 @@
+# Publishes a release when a new version reaches main: when VERSION names a version with no vX.Y.Z
+# tag yet, GitHub creates the tag on that commit and the release "Runverse X.Y.Z", with that
+# version's CHANGELOG.md section as its notes, marked Latest. An unchanged or already released
+# version does nothing, so scripts/release.sh (which tags and releases itself) still works too.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tag and publish the version if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(tr -d '[:space:]' < VERSION)
+          [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::VERSION is not X.Y.Z: '$v'"; exit 1; }
+          tag="v$v"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists: nothing to release."
+            exit 0
+          fi
+          # The server and the editor carry the same version.
+          grep -q "^version = \"$v\"" server/Cargo.toml || { echo "::error::server/Cargo.toml is not at $v"; exit 1; }
+          grep -q "\"version\": \"$v\"" web/package.json || { echo "::error::web/package.json is not at $v"; exit 1; }
+          # Notes: the "## X.Y.Z (date)" section of CHANGELOG.md, without the blank lines around it.
+          awk -v h="## $v" '$0 == h || index($0, h " ") == 1 { f = 1; next } /^## / { f = 0 } f' CHANGELOG.md \
+            | sed -e '/./,$!d' | tac | sed -e '/./,$!d' | tac > notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Runverse $v" --notes-file notes.md --latest
+          echo "Published $tag at $GITHUB_SHA."

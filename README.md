@@ -260,14 +260,13 @@ Every pull request runs [CI](.github/workflows/ci.yml): clippy and the server's 
 
 ## Releases
 
-The version lives in [`VERSION`](VERSION) (semver); the release script keeps `server/Cargo.toml` and `web/package.json` in step with it.
+The version lives in [`VERSION`](VERSION) (semver), sized to each change: patch for fixes, minor for features, major for breaking changes ([CONTRIBUTING.md](CONTRIBUTING.md#versions-and-releases) has the rule).
 
 ```bash
-./scripts/release.sh patch --dry-run   # show the next version and its changelog section, change nothing
-./scripts/release.sh patch             # or minor, major, or an exact X.Y.Z
+./scripts/bump.sh patch   # or minor, major, or an exact X.Y.Z; adds a CHANGELOG.md section to fill in
 ```
 
-From a clean, up-to-date `main`, it bumps the version, adds a `CHANGELOG.md` section built from the pull requests merged since the last tag, commits `Release X.Y.Z`, tags `vX.Y.Z`, pushes, and creates the GitHub release with that section as notes (needs `gh`).
+Commit the bump with the change. When it is merged into `main`, [the release workflow](.github/workflows/release.yml) tags `vX.Y.Z` and publishes the GitHub release with that `CHANGELOG.md` section as notes, marked Latest. A version that already has its tag publishes nothing. `./scripts/release.sh` still cuts a release by hand from `main` (bump, changelog from merged PRs, tag, push, release).
 
 To deploy, on the server, in the checkout Docker Compose runs from:
 
