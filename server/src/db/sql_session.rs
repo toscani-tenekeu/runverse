@@ -985,8 +985,9 @@ mod tests {
         assert_eq!(split_statements(pg, Dialect::Postgres), vec!["CREATE FUNCTION f() RETURNS int AS $$ SELECT 1; $$ LANGUAGE sql", "SELECT f()"]);
         assert_eq!(split_statements("/* x; */ SELECT 1; # only\n", Dialect::Mysql), vec!["/* x; */ SELECT 1"]);
         assert!(split_statements("-- nothing\n/* here */", Dialect::Postgres).is_empty());
-        // `#` is not a comment outside MySQL.
-        assert_eq!(split_statements("# x", Dialect::Postgres), vec!["# x"]);
+        // The splitter keeps `#` lines outside MySQL, but the final filter drops comment-only pieces of any dialect (as the TS did).
+        assert_eq!(split_statements("SELECT 1 # x; SELECT 2", Dialect::Postgres), vec!["SELECT 1 # x", "SELECT 2"]);
+        assert!(split_statements("# x", Dialect::Postgres).is_empty());
     }
 
     #[test]
@@ -1014,7 +1015,7 @@ mod tests {
         assert_eq!(pg_inline("SELECT $1, '$1', \"$2\", $2 -- $1\n", &[json!(5), json!(null)]), "SELECT '5', '$1', \"$2\", NULL -- $1\n");
         assert_eq!(pg_inline("SELECT $$ $1 $$, $1", &[json!("x")]), "SELECT $$ $1 $$, 'x'");
         assert_eq!(pg_inline("SELECT $3", &[json!(1)]), "SELECT $3");
-        assert_eq!(pg_param(&json!(["a", "b\"c", null])), "'{\"a\",\"b\\\"c\",NULL}'");
+        assert_eq!(pg_param(&json!(["a", "b\"c", null])), " E'{\"a\",\"b\\\\\"c\",NULL}'");
     }
 
     #[test]
