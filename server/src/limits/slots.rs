@@ -433,7 +433,7 @@ async fn tick_now(app: &AppState) -> Result<(), RuntimeError> {
         (id, ms)
     })
     .collect();
-    idle.sort_by(|a, b| b.1.cmp(&a.1));
+    idle.sort_by_key(|b| std::cmp::Reverse(b.1));
     let load = idle_limit_ms(app, false);
     let mut gone = HashSet::new();
     for (id, idle_ms) in &idle {

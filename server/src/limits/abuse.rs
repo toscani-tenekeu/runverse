@@ -297,7 +297,7 @@ mod tests {
         let throttle = LIMITS.cpu_throttle_after_ms as i64;
         let stop = LIMITS.cpu_stop_after_ms as i64;
         // Full CPU: throttled once hot for the throttle time (counted from the first hot sample's start).
-        let v = run(&mut h, &mut prev, 0, throttle + step, step, 1.0);
+        let v = run(&mut h, &mut prev, 0, throttle, step, 1.0);
         assert_eq!(v, vec![(throttle, Verdict::Throttle { hot_for: throttle })]);
         assert_eq!(h.throttled_at, Some(throttle));
         assert_eq!(h.hot_since, None);

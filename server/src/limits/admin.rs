@@ -271,7 +271,7 @@ mod tests {
         assert_eq!(ago(45_000.0), "45s");
         assert_eq!(ago(-5.0), "0s");
         assert_eq!(ago(119_400.0), "119s");
-        assert_eq!(ago(12 * 60_000_i64 as f64), "12m");
+        assert_eq!(ago((12 * 60_000_i64) as f64), "12m");
         assert_eq!(ago(3.5 * 3_600_000.0), "3.5h");
     }
 
