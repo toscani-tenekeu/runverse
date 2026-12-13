@@ -113,15 +113,11 @@ pub async fn open_session(app: &AppState, engine: SqlEngine, ws: &str, db: &str,
         }
         SqlEngine::Sqlite => {
             let name = if db.is_empty() { "database.sqlite" } else { db };
-            let conn = clients::sqlite_open(app, ws, name).await?;
+            let (conn, copy_path) = clients::sqlite_open_file(app, ws, name).await?.detach();
             let rel = format!("{SQLITE_DIR}/{name}");
-            let files = app.db.files();
-            // Without direct access to the folder, clients::sqlite_open copied the file in: it goes
-            // back when something changed (the TS `save()`), and the copy is removed on close.
-            let copy = match files.local_path(ws, &rel) {
-                Some(_) => None,
-                None => Some(Copy { files, ws: ws.to_string(), rel, path: conn.path().filter(|p| !p.is_empty()).map(PathBuf::from) }),
-            };
+            // Without direct access to the folder, the file was copied in: it goes back when
+            // something changed (the TS `save()`), and the copy is removed on close.
+            let copy = copy_path.map(|path| Copy { files: app.db.files(), ws: ws.to_string(), rel, path: Some(path) });
             Ok(Box::new(SqliteSession::new(conn, copy)?))
         }
     }

@@ -186,6 +186,13 @@ impl SqliteFile {
 
     /// The bare connection. For a copy, the copy is unlinked right away: reads work, and SQLite refuses
     /// writes ("attempt to write a readonly database") instead of losing them.
+    /// The connection and, for a copy, the copy's path, handed over without removing it: the caller
+    /// then writes it back and removes it (the sql session does both on close).
+    pub fn detach(mut self) -> (rusqlite::Connection, Option<std::path::PathBuf>) {
+        let path = self.copy.take().map(|c| c.path.clone());
+        (self.conn.take().expect("SQLite file used after close"), path)
+    }
+
     pub fn into_connection(mut self) -> rusqlite::Connection {
         if let Some(copy) = self.copy.take() {
             copy.remove_sync();
