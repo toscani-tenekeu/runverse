@@ -36,8 +36,8 @@ pub fn hex(bytes: &[u8]) -> String {
 pub fn from_hex(s: &str) -> Vec<u8> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len() / 2);
-    for pair in b.chunks_exact(2) {
-        let (Some(h), Some(l)) = ((pair[0] as char).to_digit(16), (pair[1] as char).to_digit(16)) else { break };
+    for &[hi, lo] in b.as_chunks::<2>().0 {
+        let (Some(h), Some(l)) = ((hi as char).to_digit(16), (lo as char).to_digit(16)) else { break };
         out.push((h * 16 + l) as u8);
     }
     out
