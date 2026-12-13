@@ -25,6 +25,8 @@ pub struct State {
     pub runtime: runtime::RuntimeState,
     /// Open terminal sessions.
     pub terminals: terminal::Sessions,
+    /// Cookie names each preview set (cached from `preview_cookies`).
+    pub cookies: cookies::CookieCache,
 }
 
 impl State {
@@ -53,6 +55,6 @@ CREATE TABLE IF NOT EXISTS workspace_dev (
 );",
             )
         })?;
-        Ok(State { docker: docker::Docker::from_env(), runtime: runtime::RuntimeState::default(), terminals: terminal::Sessions::default() })
+        Ok(State { docker: docker::Docker::from_env(), runtime: runtime::RuntimeState::default(), terminals: terminal::Sessions::default(), cookies: cookies::CookieCache::default() })
     }
 }
