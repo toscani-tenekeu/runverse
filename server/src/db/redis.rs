@@ -353,7 +353,7 @@ fn js_round(f: f64) -> f64 {
 
 pub async fn ttl(r: &mut Client, key: &str, seconds: Option<f64>) -> anyhow::Result<()> {
     match seconds {
-        Some(sec) if !(sec <= 0.0) => cmd(r, &["EXPIRE", key, &js_fmt(js_round(sec))]).await?,
+        Some(sec) if sec > 0.0 || sec.is_nan() => cmd(r, &["EXPIRE", key, &js_fmt(js_round(sec))]).await?,
         _ => cmd(r, &["PERSIST", key]).await?,
     };
     Ok(())

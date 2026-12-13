@@ -449,7 +449,7 @@ fn for_column(c: &Column) -> Option<Gen> {
     }
     if t.contains("numeric") || t.contains("decimal") || t.contains("money") {
         let (p, s) = PRECISION.captures(&full).map_or((10, 2), |m| (m[1].parse::<i32>().unwrap_or(10), m[2].parse::<i32>().unwrap_or(2)));
-        let max = (10f64.powi(p - s) - 1.0).min(100_000.0).max(0.0);
+        let max = (10f64.powi(p - s) - 1.0).clamp(0.0, 100_000.0);
         return Some(Gen::new(move |_| json_num(float(0.0, max, s.max(0) as u32))));
     }
     if t.contains("real") || t.contains("double") || t.contains("float") {

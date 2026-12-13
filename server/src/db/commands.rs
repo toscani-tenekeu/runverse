@@ -82,7 +82,6 @@ const fn param(name: &'static str, label: &'static str, kind: &'static str, plac
     Param { name, label, kind, placeholder }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn cmd(id: &'static str, group: &'static str, danger: bool, label: &'static str, description: &'static str, params: Vec<Param>, run_fn: Run) -> CommandDef {
     CommandDef { id, group, danger, label, description, params, run_fn }
 }

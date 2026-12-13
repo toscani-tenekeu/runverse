@@ -655,9 +655,20 @@ fn where_for(d: Dialect, filters: &[Filter], cols: &[Column], start: usize) -> a
     Ok((if parts.is_empty() { String::new() } else { format!(" WHERE {}", parts.join(" AND ")) }, params))
 }
 
-/// A page of rows: `{ columns, key, rows, names, total, page, size }`. `page` and `size` are the
-/// numbers as the query string gave them (NaN reaches the database as in the TS).
-pub async fn rows(s: &mut dyn Session, db: &str, table: &str, page: f64, size: f64, sort: Option<&str>, desc: bool, filters: &[Filter]) -> anyhow::Result<Value> {
+/// Which page of rows (`page` and `size` are the numbers as the query string gave them: NaN reaches
+/// the database as in the TS).
+#[derive(Debug, Clone, Default)]
+pub struct RowsOptions {
+    pub page: f64,
+    pub size: f64,
+    pub sort: Option<String>,
+    pub desc: bool,
+    pub filters: Vec<Filter>,
+}
+
+/// A page of rows: `{ columns, key, rows, names, total, page, size }`.
+pub async fn rows(s: &mut dyn Session, db: &str, table: &str, o: &RowsOptions) -> anyhow::Result<Value> {
+    let (page, size, sort, desc, filters) = (o.page, o.size, o.sort.as_deref(), o.desc, o.filters.as_slice());
     let d = s.dialect();
     let (cols, key, hidden) = key_info(s, db, table).await?;
     let t = table_ref(d, table)?;
@@ -675,7 +686,7 @@ pub async fn rows(s: &mut dyn Session, db: &str, table: &str, page: f64, size: f
         None => String::new(),
     };
     // Math.min(Math.max(1, size), 1000): NaN stays NaN.
-    let size = if size.is_nan() { f64::NAN } else { size.max(1.0).min(1000.0) };
+    let size = if size.is_nan() { f64::NAN } else { size.clamp(1.0, 1000.0) };
     let offset = if page.is_nan() { f64::NAN } else { page.max(0.0) } * size;
     let select = match hidden {
         Some(h) if d == Dialect::Postgres => format!("{h}, {t}.*"),
@@ -1121,7 +1132,7 @@ pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
     let first = &t[..first_end];
     // The sort is stable: on a tie the earlier delimiter wins.
     let mut counts: Vec<(char, usize)> = [',', ';', '\t'].iter().map(|d| (*d, first.iter().filter(|c| *c == d).count())).collect();
-    counts.sort_by(|a, b| b.1.cmp(&a.1));
+    counts.sort_by_key(|c| std::cmp::Reverse(c.1));
     let delim = counts[0].0;
     let mut out = Vec::new();
     let mut row: Vec<String> = Vec::new();
@@ -1323,7 +1334,7 @@ mod tests {
                 "ALTER TABLE \"s\".\"t\" RENAME COLUMN \"a\" TO \"b\"",
             ]
         );
-        assert_eq!(alter_sql(Dialect::Mysql, "t", &[modify.clone()]).unwrap(), vec!["ALTER TABLE `t` CHANGE COLUMN `a` `b` text NOT NULL DEFAULT 0"]);
+        assert_eq!(alter_sql(Dialect::Mysql, "t", std::slice::from_ref(&modify)).unwrap(), vec!["ALTER TABLE `t` CHANGE COLUMN `a` `b` text NOT NULL DEFAULT 0"]);
         assert!(alter_sql(Dialect::Sqlite, "t", &[modify]).unwrap_err().to_string().starts_with("SQLite cannot change a column."));
         let drop = AlterOp::from_value(&json!({"op": "drop"}));
         assert_eq!(alter_sql(Dialect::Mysql, "t", &[drop]).unwrap_err().to_string(), "\"undefined\" is not a valid name.");
@@ -1372,7 +1383,7 @@ mod tests {
     async fn rows_and_edits() {
         let mut s = shop().await;
         let filters = vec![Filter::from_value(&json!({"column": "name", "op": "contains", "value": "o"}))];
-        let page = rows(&mut s, "", "users", 0.0, 50.0, Some("id"), true, &filters).await.unwrap();
+        let page = rows(&mut s, "", "users", &RowsOptions { page: 0.0, size: 50.0, sort: Some("id".into()), desc: true, filters }).await.unwrap();
         assert_eq!(page["total"], json!(1.0));
         assert_eq!(page["rows"], json!([[2, "b@x", "Bob"]]));
         assert_eq!(page["key"], json!(["id"]));
@@ -1380,7 +1391,7 @@ mod tests {
         assert_eq!(keys, ["columns", "key", "rows", "names", "total", "page", "size"]);
         // A table without a key is edited through its rowid.
         insert_row(&mut s, "", "loose", &json!({"a": "x", "b": 1}).as_object().unwrap().clone()).await.unwrap();
-        let page = rows(&mut s, "", "loose", 0.0, 10.0, None, false, &[]).await.unwrap();
+        let page = rows(&mut s, "", "loose", &RowsOptions { page: 0.0, size: 10.0, ..Default::default() }).await.unwrap();
         assert_eq!(page["names"], json!(["__rv_rowid", "a", "b"]));
         let key = json!({"__rv_rowid": page["rows"][0][0]}).as_object().unwrap().clone();
         assert_eq!(update_row(&mut s, "", "loose", &key, &json!({"b": 2}).as_object().unwrap().clone()).await.unwrap(), Some(1));
@@ -1390,7 +1401,7 @@ mod tests {
         assert_eq!(delete_rows(&mut s, "", "loose", &[key]).await.unwrap(), 1);
         assert_eq!(insert_row(&mut s, "", "users", &json!({"nope": 1}).as_object().unwrap().clone()).await.unwrap_err().to_string(), "Unknown column nope.");
         let bad = vec![Filter::from_value(&json!({"column": "id", "op": "~"}))];
-        assert_eq!(rows(&mut s, "", "users", 0.0, 10.0, None, false, &bad).await.unwrap_err().to_string(), "Unknown filter \"~\".");
+        assert_eq!(rows(&mut s, "", "users", &RowsOptions { page: 0.0, size: 10.0, filters: bad, ..Default::default() }).await.unwrap_err().to_string(), "Unknown filter \"~\".");
         assert_eq!(delete_rows(&mut s, "", "users", &[]).await.unwrap_err().to_string(), "Pick rows to delete.");
     }
 

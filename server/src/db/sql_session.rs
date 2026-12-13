@@ -768,7 +768,7 @@ fn sqlite_run(conn: &rusqlite::Connection, sql: &str, params: &[Value], limit: u
     }
     let n = stmt.column_count();
     if n > 0 {
-        let columns: Vec<String> = stmt.column_names().into_iter().map(String::from).collect();
+        let columns: Vec<String> = stmt.column_names().map(String::from).collect();
         let types: Vec<String> = stmt.columns().map(|c| sqlite_type(c.decl_type()).to_string()).collect();
         let mut rows = Vec::new();
         let mut truncated = false;
