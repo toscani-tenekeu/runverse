@@ -10,6 +10,7 @@ An open-source code playground for languages and frameworks, that you can host y
 Run a quick program in one of 24 languages, or start a real Laravel, React or Django project with a terminal, a database and a live preview.
 
 [![Live demo](https://img.shields.io/badge/demo-runverse.kmerhosting.com-F2B630?style=flat-square)](https://runverse.kmerhosting.com)
+[![CI](https://img.shields.io/github/actions/workflow/status/toscani-tenekeu/runverse/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/toscani-tenekeu/runverse/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](https://github.com/toscani-tenekeu/runverse/blob/main/LICENSE)
 [![Docker Compose](https://img.shields.io/badge/docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](#self-host)
 [![Rust](https://img.shields.io/badge/rust-axum-B7410E?style=flat-square&logo=rust&logoColor=white)](server)
@@ -247,11 +248,15 @@ Language metadata (names, starter code, Piston packages) lives in [`server/src/l
 
 ## Development
 
+You need Docker with Compose v2, [Rust](https://rustup.rs) (stable) and [Bun](https://bun.sh). From the repository root:
+
 ```bash
-docker compose up -d                   # Piston + API (+ frontend)
-cd web && bun install && bun run dev   # the Vite dev server proxies /api to localhost:8085 (or $API_URL)
-cd server && cargo test                # the API: cargo build, cargo clippy --all-targets -- -D warnings, cargo test
+docker compose up -d                     # Piston + API (+ frontend)
+(cd web && bun install && bun run dev)   # editor at http://localhost:5173/editor; /api goes to localhost:8085 (or $API_URL)
+(cd server && cargo test)                # the API: cargo build, cargo clippy --all-targets -- -D warnings, cargo test
 ```
+
+Every pull request runs [CI](.github/workflows/ci.yml): clippy and the server's tests, the editor build (`bun run build`), and the whole stack in Docker Compose with gVisor projects, checked by [`scripts/smoke.sh`](scripts/smoke.sh) and [`scripts/ci/e2e.py`](scripts/ci/e2e.py).
 
 ## Releases
 
