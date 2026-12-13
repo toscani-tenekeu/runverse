@@ -1,0 +1,2 @@
+Icons in file/ and folder/ are from Material Icon Theme (https://github.com/material-extensions/vscode-material-icon-theme, MIT, commit 6a3f046); folder-open variants are generated with its canonical open-folder path.
+Icons in lang/ are from Devicon (https://devicon.dev, MIT); django is recolored to #44b78b for dark backgrounds.

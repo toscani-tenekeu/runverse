@@ -1,0 +1,214 @@
+/* Runverse editor: design tokens, base styles and shared helpers. One CSS approach for the whole app:
+   plain CSS with semantic class names and the CSS variables below (no utility framework).
+   Component styles live next to their components (components/ui/ui.css, workbench/workbench.css,
+   and one CSS file per screen owned by its feature). */
+@import "@fontsource-variable/familjen-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* ==== litePanel design tokens (ported from web/src/index.css) ==================
+   Flat surfaces told apart by a fill and a 1px border; no shadows, gradients or blur;
+   brand blue marks active things. Light/dark follows data-theme on <html> (index.html sets it before
+   first paint, shared with the landing page). */
+:root {
+  /* surfaces and text */
+  --bg: #ffffff;
+  --layer: #f4f4f4;
+  --layer-2: #ffffff;
+  --layer-hover: #e8e8e8;
+  --accent-fill: #e0e0e0;
+  --border: #e0e0e0;
+  --border-strong: #c6c6c6;
+  --field-border: #8d8d8d;
+  --text: #161616;
+  --text-muted: #525252;
+  --helper: #6f6f6f;
+  --link: #0f62fe;
+  --focus: #0f62fe;
+  --white: #ffffff;
+
+  /* brand */
+  --brand: #0f62fe;
+  --brand-hover: #0050e6;
+  --brand-active: #002d9c;
+  --on-brand: #ffffff;
+  --brand-soft: color-mix(in srgb, var(--brand) 12%, transparent);
+
+  /* status: always a dot plus a word */
+  --ok: #24a148;
+  --warn: #8e6a00;
+  --warn-fill: #f1c21b;
+  --bad: #da1e28;
+  --bad-hover: #b81921;
+  --info: #0043ce;
+  --neutral: #8d8d8d;
+
+  --inverse: #161616;
+  --inverse-layer: #393939;
+  --inverse-text: #f4f4f4;
+  --overlay: rgba(22, 22, 22, 0.5);
+  --overlay-soft: rgba(0, 0, 0, 0.35);
+
+  /* type scale: litePanel's sizes, which are rem on a 15px root, kept at the same pixel size here */
+  --fs-2xs: calc(0.6875 * 15px);
+  --fs-xs: calc(0.75 * 15px);
+  --fs-sm: calc(0.8125 * 15px);
+  --fs-base: calc(0.875 * 15px);
+  --fs-md: 15px;
+  --fs-lg: calc(1.125 * 15px);
+  --fs-xl: calc(1.25 * 15px);
+
+  /* radii */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r: 12px;
+  --r-lg: 16px;
+  --r-full: 999px;
+
+  /* spacing */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+
+  /* motion */
+  --ease: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --fast: 110ms;
+  --slow: 240ms;
+
+  --sans: "Familjen Grotesk Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Code editor colours, read by CodeMirror (litePanel's code palette). */
+  --ed-bg: var(--bg);
+  --ed-ink: #161616;
+  --ed-muted: #8d8d8d;
+  --ed-active: rgba(22, 22, 22, 0.035);
+  --syn-keyword: #0f62fe;
+  --syn-string: #198038;
+  --syn-number: #b28600;
+  --syn-comment: #6f6f6f;
+  --syn-function: #8a3ffc;
+  --syn-type: #007d79;
+  --syn-meta: #9f1853;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #161616;
+  --layer: #262626;
+  --layer-2: #393939;
+  --layer-hover: #333333;
+  --accent-fill: #393939;
+  --border: #393939;
+  --border-strong: #525252;
+  --field-border: #6f6f6f;
+  --text: #f4f4f4;
+  --text-muted: #c6c6c6;
+  --helper: #a8a8a8;
+  --link: #78a9ff;
+  --focus: #ffffff;
+  --brand: #78a9ff;
+  --brand-hover: #a6c8ff;
+  --brand-active: #d0e2ff;
+  --on-brand: #161616;
+  --brand-soft: color-mix(in srgb, var(--brand) 16%, transparent);
+  --ok: #42be65;
+  --warn: #f1c21b;
+  --bad: #fa4d56;
+  --bad-hover: #ff8389;
+  --info: #78a9ff;
+  --overlay: rgba(0, 0, 0, 0.65);
+
+  --ed-ink: #f4f4f4;
+  --ed-muted: #6f6f6f;
+  --ed-active: rgba(255, 255, 255, 0.04);
+  --syn-keyword: #78a9ff;
+  --syn-string: #42be65;
+  --syn-number: #f1c21b;
+  --syn-comment: #8d8d8d;
+  --syn-function: #be95ff;
+  --syn-type: #3ddbd9;
+  --syn-meta: #ff7eb6;
+  color-scheme: dark;
+}
+
+/* Workbench surfaces: the code and the terminal sit on --bg, panels around them on --layer. */
+:root,
+[data-theme="dark"] {
+  --chrome: var(--layer);
+  --chrome-2: var(--bg);
+  --popover: var(--layer);
+  --radius: var(--r-md);
+}
+
+/* ==== base ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; border: 0 solid var(--border); }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: var(--fs-sm);
+  line-height: 1.43;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure, pre { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; padding: 0; cursor: pointer; }
+button:disabled { cursor: default; }
+img, svg { display: block; }
+a { color: inherit; text-decoration: none; }
+code, kbd, pre, samp, .mono { font-family: var(--mono); }
+/* Code shows the characters as typed: JetBrains Mono would join "=>", "!=" and the like. */
+code, kbd, pre, samp, .mono, .cm-scroller, .xterm { font-variant-ligatures: none; }
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+::placeholder { color: var(--text-muted); opacity: 1; }
+/* Carbon-like outline icons: lucide drawn with a thinner stroke. */
+.lucide { stroke-width: 1.6; flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ==== shared helpers ============================================================ */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;
+}
+.muted { color: var(--text-muted); }
+.helper { color: var(--helper); }
+.danger-text { color: var(--bad); }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.spin { animation: rv-spin 1s linear infinite; }
+@keyframes rv-spin { to { transform: rotate(360deg); } }
+@keyframes rv-fade-in { from { opacity: 0; } }
+@keyframes rv-fade-out { to { opacity: 0; } }
+
+/* Status: a dot, then the word. */
+.lp-dot {
+  display: inline-block; width: 8px; height: 8px; flex-shrink: 0;
+  border-radius: var(--r-full); background: var(--neutral);
+}
+.lp-dot.ok { background: var(--ok); }
+.lp-dot.bad { background: var(--bad); }
+.lp-dot.warn { background: var(--warn-fill); }
+.lp-dot.busy { background: var(--brand); }
+
+/* Panel headers: a small label, like litePanel's rail titles. */
+.lp-label { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.02em; color: var(--text-muted); }
+
+/* CodeMirror fills its pane. */
+.cm-host { height: 100%; min-height: 0; }
+.cm-host .cm-editor { height: 100%; }
+
+/* The Cloudflare Turnstile box (limits/client.ts), shown only when Cloudflare wants an interaction. */
+.turnstile-box {
+  position: fixed; right: 16px; bottom: 16px; z-index: 60; padding: 8px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
+}

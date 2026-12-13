@@ -1,0 +1,19 @@
+/* App shell: full-page messages (Message.tsx) and placeholders. */
+.page-message { height: 100svh; overflow-y: auto; background: var(--chrome); }
+.page-message-inner { display: grid; gap: 20px; max-width: 672px; margin: 0 auto; padding: 64px 24px; }
+.page-message h1 { margin: 0; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.01em; }
+.page-message p { margin: 0; color: var(--text-muted); }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.lang-links { display: grid; gap: 12px; }
+.lang-links ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lang-link {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; font-size: 13px;
+  border: 1px solid var(--border); border-radius: var(--r-md); transition: background-color var(--fast) var(--ease);
+}
+.lang-link:hover { background: var(--layer-hover); }
+.lang-link > .file-icon { width: 14px; height: 14px; }
+.placeholder {
+  display: grid; place-content: center; gap: 4px; height: 100%; min-height: 96px; padding: 16px; text-align: center;
+  border: 1px dashed var(--border-strong); font-size: var(--fs-xs); color: var(--text-muted);
+}
+.placeholder strong { color: var(--text); font-weight: 500; }

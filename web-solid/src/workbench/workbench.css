@@ -1,0 +1,118 @@
+/* Shared editor chrome (workbench/*, limits/WaitingRoom, account/AccountBadge, Dialog). Loaded by main.tsx. */
+
+.logo { width: 24px; height: 24px; flex-shrink: 0; overflow: visible; }
+
+/* Title bar */
+.title-action {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0;
+  border-radius: var(--r-full); color: var(--text); transition: background-color var(--fast) var(--ease);
+}
+.title-action:hover { background: var(--layer-hover); }
+.title-action > svg { width: 20px; height: 20px; }
+
+.layout-toggles { display: flex; align-items: center; }
+.layout-toggle {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border-radius: var(--r-md); color: var(--text-muted); transition: background-color var(--fast) var(--ease);
+}
+.layout-toggle:hover { background: var(--layer-hover); }
+.layout-toggle[aria-pressed="true"] { color: var(--text); }
+.layout-toggle > svg { width: 16px; height: 16px; }
+
+/* Activity bar */
+.activity-button {
+  position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 40px;
+  color: var(--text-muted); transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.activity-button:hover { background: var(--layer-hover); color: var(--text); }
+.activity-button:focus-visible { outline-offset: -2px; }
+.activity-button > svg { width: 20px; height: 20px; }
+.activity-button[aria-current="page"] { color: var(--text); }
+.activity-button[aria-current="page"]::before {
+  content: ""; position: absolute; top: 10px; bottom: 10px; left: 0; width: 2px;
+  border-radius: 0 var(--r-full) var(--r-full) 0; background: var(--text);
+}
+
+/* Status bar */
+.status-button {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; border-radius: var(--r-sm);
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.status-button:hover { background: var(--layer-hover); color: var(--text); }
+.status-button:disabled { opacity: 0.5; pointer-events: none; }
+.status-button[aria-pressed="true"] { color: var(--brand); }
+.status-button > svg { width: 14px; height: 14px; }
+@media (max-width: 639px) { .status-label { display: none; } }
+
+/* Panel headers */
+.panel-action {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border-radius: var(--r-full); color: var(--text-muted);
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.panel-action:hover { background: var(--layer-hover); color: var(--text); }
+.panel-action[aria-pressed="true"] { background: var(--brand-soft); color: var(--brand); }
+.panel-action:disabled { opacity: 0.4; pointer-events: none; }
+.panel-action > svg { width: 16px; height: 16px; }
+
+/* File trees */
+.tree-action {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  border-radius: var(--r-full); color: var(--text-muted);
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.tree-action:hover { background: var(--layer-hover); color: var(--text); }
+.tree-action > svg { width: 14px; height: 14px; }
+.tree-row {
+  position: relative; display: flex; align-items: center; gap: 6px; height: 28px; margin: 0 6px; padding-right: 4px;
+  border-radius: var(--r-md); cursor: pointer; user-select: none; outline: none; transition: background-color var(--fast) var(--ease);
+}
+.tree-row:hover { background: var(--layer-hover); }
+.tree-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tree-row.is-active, .tree-row.is-active:hover { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.tree-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.tree-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-actions { display: none; align-items: center; }
+.tree-row:hover .tree-actions, .tree-row:focus-within .tree-actions { display: flex; }
+
+/* Language picker */
+.lang-picker {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 224px; height: 32px; padding: 0 10px;
+  border: 1px solid transparent; border-radius: var(--r-md); font-size: var(--fs-sm);
+  transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+.lang-picker:hover { background: var(--layer-hover); border-color: var(--border); }
+.lang-picker-name { font-weight: 500; }
+.lang-picker-version { color: var(--text-muted); }
+.lang-picker-chevron { width: 12px; height: 12px; flex-shrink: 0; color: var(--text-muted); }
+@media (max-width: 639px) { .lang-picker-version { display: none; } }
+.lang-picker-menu { width: 256px; }
+.lang-picker-menu .command-item > .lang-check { width: 14px; height: 14px; color: var(--brand); }
+.lang-picker-menu .command-item > .file-icon { width: 14px; height: 14px; }
+.lang-version { margin-left: auto; font-size: var(--fs-xs); color: var(--helper); }
+
+/* Waiting room */
+.waiting-banner {
+  display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--border);
+  background: var(--layer); font-size: var(--fs-sm);
+}
+.waiting-spinner { width: 16px; height: 16px; flex-shrink: 0; color: var(--brand); }
+.waiting-text { flex: 1; }
+
+/* Account badge */
+.account-badge {
+  display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 28px; padding: 0 8px;
+  border-radius: var(--r-md); font-size: var(--fs-xs); color: var(--text-muted); transition: background-color var(--fast) var(--ease);
+}
+.account-badge:hover { background: var(--layer-hover); }
+.account-badge.is-empty { color: var(--bad); }
+.account-badge > svg { width: 14px; height: 14px; }
+.account-badge strong { font-weight: 500; color: var(--text); }
+@media (max-width: 1023px) { .account-plan { display: none; } }
+@media (max-width: 639px) { .account-signin { display: none; } }
+
+/* Prompt / confirm (Dialog.tsx) */
+.prompt-dialog { max-width: 448px; gap: 12px; }
+.prompt-form { display: grid; gap: 12px; }
+.prompt-field { display: grid; gap: 6px; font-size: var(--fs-xs); }
+.prompt-input { background: var(--layer-2); font-family: var(--mono); font-size: 13px; }
