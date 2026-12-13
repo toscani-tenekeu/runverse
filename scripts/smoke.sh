@@ -17,7 +17,17 @@ check() { # name, json body, python expression over the result `r`
 
 # Every language's own starter template must print "Hello"; every backend framework's
 # starter project must answer its home page.
-for row in $(curl -s "$BASE/api/languages" | python3 -c "
+# Piston restarts after a language is installed: wait for the list rather than reading an error.
+langs=""
+for _ in $(seq 1 30); do
+  langs=$(curl -s "$BASE/api/languages")
+  python3 -c "import json,sys; sys.exit(0 if isinstance(json.loads(sys.argv[1]), list) else 1)" "$langs" 2>/dev/null && break
+  sleep 2
+done
+if ! python3 -c "import json,sys; l=json.loads(sys.argv[1]); sys.exit(0 if isinstance(l, list) and any(x['installed'] and x['version'] for x in l) else 1)" "$langs" 2>/dev/null; then
+  echo "✗ no installed language listed: $langs"; exit 1
+fi
+for row in $(echo "$langs" | python3 -c "
 import json,sys,base64
 for l in json.load(sys.stdin):
     if l['installed'] and l['version']:  # skip what runs in the browser (web, frontend frameworks)

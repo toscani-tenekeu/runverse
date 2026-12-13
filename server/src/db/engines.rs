@@ -132,7 +132,9 @@ impl EngineDef {
                 "postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30", "-c", "work_mem=2MB", "-c", "maintenance_work_mem=16MB", "-c",
                 "effective_cache_size=64MB",
             ],
-            // Small journal files (100 MB each by default) and index builds allowed on a small disk.
+            // Small journal files (100 MB each by default) and index builds allowed on a small disk. Current
+            // 8.0 images refuse log.file_max in the config string unless its allow list is turned off; the
+            // string is ours (nothing from the person reaches it), so turning the list off is safe.
             EngineId::Mongo => &[
                 "mongod",
                 "--wiredTigerCacheSizeGB",
@@ -140,6 +142,8 @@ impl EngineDef {
                 "--quiet",
                 "--wiredTigerEngineConfigString",
                 "log=(file_max=16MB)",
+                "--setParameter",
+                "wiredTigerDisableSecureConfigStringHandling=true",
                 "--setParameter",
                 "diagnosticDataCollectionEnabled=false",
                 "--setParameter",

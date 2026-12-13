@@ -1,0 +1,127 @@
+# Checks for every pull request and every push to main.
+#   rust   clippy (warnings are errors) and the server's tests
+#   web    the SolidJS editor installs from the lockfile and builds
+#   stack  the Docker images build, the whole stack starts with Docker Compose (Piston, the API, nginx,
+#          project workspaces in gVisor), then scripts/smoke.sh runs code through Piston and
+#          scripts/ci/e2e.py works with a real project: files, dev server preview, terminal and every
+#          database engine.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo docker image prune -af >/dev/null
+          df -h /
+
+      - name: Host setup for workspaces (gVisor, XFS quota storage, firewall)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nftables xfsprogs >/dev/null
+          sudo WS_STORAGE_GB=30 ./scripts/workspaces-host.sh
+
+      - name: Settings
+        run: |
+          cat > .env <<ENV
+          COMPOSE_FILE=docker-compose.yml:docker-compose.workspaces.yml
+          RUNVERSE_AUTH=false
+          WORKSPACES=true
+          WS_HOST_ROOT=/var/lib/runverse-ws
+          WS_PREVIEW_URL=http://rv-{id}-{port}.ci.test:8085
+          WS_MAX_RUNNING=4
+          WS_MEMORY_MB=1536
+          WS_CREATES_PER_HOUR=30
+          LIMIT_DB_RUNNING_PER_WORKSPACE=4
+          RATE_RUN_PER_MINUTE=60
+          RUNS_PER_MINUTE=60
+          DOCKER_GID=$(stat -c %g /var/run/docker.sock)
+          ENV
+          cat .env
+
+      - name: Build the images
+        run: |
+          docker compose build
+          ./scripts/workspaces.sh images
+
+      - name: Build the PHP project template
+        run: sudo ./scripts/workspaces.sh templates php
+
+      - name: Start the stack
+        run: |
+          docker compose up -d
+          for i in $(seq 1 90); do
+            curl -fsS http://localhost:8085/api/health && echo && break
+            sleep 2
+          done
+          curl -fsS http://localhost:8085/api/health
+          docker compose ps
+
+      - name: Install Python and C into Piston
+        run: ./scripts/languages.sh python c
+
+      - name: Smoke test (code runs through Piston)
+        run: ./scripts/smoke.sh
+
+      - name: Projects, previews and databases
+        run: |
+          python3 -m pip install --quiet websockets
+          python3 scripts/ci/e2e.py
+
+      - name: Logs
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=400 api frontend piston
+          docker ps -a
+          for c in $(docker ps -aq --filter label=runverse.ws.instance); do docker logs --tail=100 "$c" 2>&1 | sed "s/^/[$c] /"; done
+          df -h / /var/lib/runverse-ws
