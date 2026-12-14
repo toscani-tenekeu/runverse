@@ -229,6 +229,10 @@ async fn start_gate(app: &AppState, v: &Visitor, id: &str, headers: &HeaderMap) 
         Err(e) => return Some(crate::error::ApiError::internal(e).into_response()),
     };
     let is_up = up.iter().any(|x| x == id);
+    // Only the owner's key moves a project to an account; before the fuel check, which depends on it.
+    if app.store.check_token(id, crate::workspace::routes::token_of(headers)) {
+        app.hosted().adopt(Req { headers, visitor: v }, id);
+    }
     if !is_up && let Err(e) = app.hosted().start_gate(id) {
         return Some(e.response());
     }
@@ -254,7 +258,6 @@ async fn start_gate(app: &AppState, v: &Visitor, id: &str, headers: &HeaderMap) 
             })));
         }
     }
-    let _ = headers;
     match slots::request_slot(app, id, v).await {
         Ok(slots::Slot::Run) => None,
         Ok(slots::Slot::Queued(q)) => {

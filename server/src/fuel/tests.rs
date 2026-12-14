@@ -800,6 +800,12 @@ async fn hooks_plan_limits_empty_tank_and_the_anonymous_demo() {
     assert!(h.on());
     h.on_created(req, "mine2345");
     assert_eq!(h.project_account("mine2345").as_deref(), Some(ALICE));
+    // Made while signed out, opened after signing in: it moves to the account. Signed out, nothing moves.
+    let anon = req_headers(&[]);
+    h.adopt(Req { headers: &anon, visitor: &visitor }, "old23456");
+    assert_eq!(h.project_account("old23456"), None);
+    h.adopt(req, "old23456");
+    assert_eq!(h.project_account("old23456").as_deref(), Some(ALICE));
     assert_eq!(h.account_of(req).as_deref(), Some(ALICE));
     assert_eq!(h.project_spec("mine2345"), Some(ProjectSpec { cpus: 1.0, memory_mb: 1024.0, disk_mb: 3072.0 }));
     assert_eq!(h.db_spec("mine2345"), Some(DbSpec { memory_mb: 256.0, disk_mb: 512.0 }));
