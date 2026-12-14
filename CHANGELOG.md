@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 2.1.2 (2026-12-14)
+
+### Fixed
+- The recovery key dialog (now "Save your link and recovery key") saves the link and the key together, since you need both to get a project back: "Copy link and key" copies both, and "Download link and key" writes both, labelled, to the text file ([#117](https://github.com/toscani-tenekeu/runverse/pull/117))
+
 ## 2.1.1 (2026-12-14)
 
 ### Fixed
