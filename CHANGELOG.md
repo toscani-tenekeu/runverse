@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 2.2.2 (2026-12-14)
+
+### Changed
+- In a project, the out-of-fuel banner blinks when it appears (#121)
+
 ## 2.2.1 (2026-12-14)
 
 ### Fixed
