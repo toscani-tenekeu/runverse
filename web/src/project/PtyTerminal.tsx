@@ -4,7 +4,7 @@
 // when there is a selection (and interrupts the program when there isn't).
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import { createStore, produce } from 'solid-js/store';
-import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, PlusIcon, XIcon } from 'lucide-solid';
+import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, PlusIcon, ServerIcon, Trash2Icon } from 'lucide-solid';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
@@ -13,6 +13,7 @@ import { toast } from '@/components/ui';
 import { cx, exposeHandle, type HandleRef } from '@/lib/utils';
 import { isDark } from '../theme';
 import { PanelAction } from '../workbench/PanelAction';
+import { TermHead, TermSessions } from '../workbench/TermSessions';
 import { terminalUrl } from './api';
 import './project.css';
 
@@ -172,24 +173,22 @@ export function PtyTerminal(props: PtyTerminalProps) {
 
   return (
     <section ref={section} class="pty" aria-label="Terminal">
-      <div class="pty-tabs" role="tablist" aria-label="Terminals">
-        <For each={sessions}>{s => (
-          <span class={cx('pty-tab', s.key === active() && 'is-active')}>
-            <button
-              type="button" role="tab" class="pty-tab-button" aria-selected={s.key === active()}
-              onClick={() => { owned = true; setActive(s.key); }}
-            >{s.title}</button>
-            <button type="button" class="pty-tab-close" aria-label={`Close ${s.title}`} onClick={() => close(s.key)}><XIcon /></button>
-          </span>
-        )}</For>
-        <Show when={props.enabled}><PanelAction label="New terminal" onClick={() => add()}><PlusIcon /></PanelAction></Show>
-        <span class="project-spacer" />
-        <PanelAction label={props.maximized ? 'Restore panel size' : 'Maximize panel'} onClick={props.onMaximize}>
-          <Show when={props.maximized} fallback={<Maximize2Icon />}><Minimize2Icon /></Show>
-        </PanelAction>
-        <PanelAction label="Hide terminal (Ctrl+`)" keepFocus onClick={props.onClose}><ChevronDownIcon /></PanelAction>
-      </div>
+      <TermHead
+        actions={<>
+          <Show when={props.enabled}><PanelAction label="New terminal" onClick={() => add()}><PlusIcon /></PanelAction></Show>
+          <Show when={sessions.length}>
+            <PanelAction label={activeIsDev() ? 'Stop following the dev server log' : 'Kill terminal'} onClick={() => close(active())}><Trash2Icon /></PanelAction>
+          </Show>
+          <PanelAction label={props.maximized ? 'Restore panel size' : 'Maximize panel'} onClick={props.onMaximize}>
+            <Show when={props.maximized} fallback={<Maximize2Icon />}><Minimize2Icon /></Show>
+          </PanelAction>
+          <PanelAction label="Hide terminal (Ctrl+`)" keepFocus onClick={props.onClose}><ChevronDownIcon /></PanelAction>
+        </>}
+      >
+        <Show when={sessions.length === 1}><span class="pty-title">{sessions[0].title}</span></Show>
+      </TermHead>
       <Show when={props.enabled && props.devBar && activeIsDev()}>{props.devBar}</Show>
+      <div class="term-main">
       <div class="pty-body">
         <Show when={props.enabled} fallback={<p class="muted pty-note">The terminal works once the workspace is running.</p>}>
           <For each={sessions}>{s => (
@@ -207,6 +206,13 @@ export function PtyTerminal(props: PtyTerminalProps) {
             />
           )}</For>
         </Show>
+      </div>
+      <Show when={sessions.length > 1}>
+        <TermSessions
+          items={sessions.map(s => ({ key: s.key, title: s.title, icon: s.view === 'dev' ? <ServerIcon /> : undefined }))}
+          active={active()} onSelect={k => { owned = true; setActive(k); }} onClose={close}
+        />
+      </Show>
       </div>
     </section>
   );

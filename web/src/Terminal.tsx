@@ -1,11 +1,32 @@
-import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
-import { ChevronDownIcon, InfoIcon, Maximize2Icon, Minimize2Icon, Trash2Icon } from 'lucide-solid';
+import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type Accessor, type Setter } from 'solid-js';
+import { BrushCleaningIcon, ChevronDownIcon, InfoIcon, Maximize2Icon, Minimize2Icon, PlusIcon, Trash2Icon } from 'lucide-solid';
 import { toast } from '@/components/ui';
 import { runTerminal, type CodeFile } from './api';
 import { PanelAction } from './workbench/PanelAction';
+import { TermHead, TermSessions } from './workbench/TermSessions';
 import './workspace.css';
 
 interface Line { kind: 'cmd' | 'out' | 'err' | 'info'; text: string }
+
+/** One terminal session: its own output, folder, command history and prompt. Sessions keep running when hidden. */
+interface Session {
+  key: number;
+  title: string;
+  lines: Accessor<Line[]>; setLines: Setter<Line[]>;
+  cwd: Accessor<string>; setCwd: Setter<string>;
+  input: Accessor<string>; setInput: Setter<string>;
+  running: Accessor<boolean>; setRunning: Setter<boolean>;
+  history: string[];
+  cursor: number;
+}
+
+function newSession(key: number): Session {
+  const [lines, setLines] = createSignal<Line[]>([]);
+  const [cwd, setCwd] = createSignal('');
+  const [input, setInput] = createSignal('');
+  const [running, setRunning] = createSignal(false);
+  return { key, title: `bash ${key}`, lines, setLines, cwd, setCwd, input, setInput, running, setRunning, history: [], cursor: 0 };
+}
 
 const MAX_LINES = 2000;
 const MAX_OUTPUT = 64 * 1024;
@@ -31,15 +52,18 @@ export interface TerminalProps {
   runTick?: number;
 }
 
-/** A command line that runs each command in the server sandbox, with a copy of the workspace files. */
+/** Command lines that run each command in the server sandbox, with a copy of the workspace files. Several
+ *  sessions can be open; the list on the right switches between them, like VS Code. */
 export function Terminal(props: TerminalProps) {
-  const [lines, setLines] = createSignal<Line[]>([]);
+  let nextKey = 1;
+  const [sessions, setSessions] = createSignal<Session[]>([newSession(nextKey++)]);
+  const [activeKey, setActiveKey] = createSignal(1);
+  const cur = () => sessions().find(s => s.key === activeKey()) ?? sessions()[0];
+  const lines = () => cur().lines();
+  const input = () => cur().input();
+  const setInput = (v: string | ((prev: string) => string)) => cur().setInput(v);
+  const running = () => cur().running();
   const [showInfo, setShowInfo] = createSignal(false);
-  const [cwd, setCwd] = createSignal('');
-  const [input, setInput] = createSignal('');
-  const [running, setRunning] = createSignal(false);
-  let history: string[] = [];
-  let cursor = 0;
   let section!: HTMLElement;
   let scroller!: HTMLDivElement;
   let field: HTMLInputElement | undefined;
@@ -53,7 +77,36 @@ export function Terminal(props: TerminalProps) {
     if (document.activeElement !== field) field.focus({ preventScroll: true });
   };
 
-  const push = (add: Line[]) => setLines(l => [...l, ...add].slice(-MAX_LINES));
+  const push = (s: Session, add: Line[]) => s.setLines(l => [...l, ...add].slice(-MAX_LINES));
+  const clear = () => cur().setLines([]);
+
+  const addSession = () => {
+    const s = newSession(nextKey++);
+    setSessions(list => [...list, s]);
+    owned = true;
+    select(s.key);
+  };
+  const select = (key: number) => {
+    setActiveKey(key);
+    atBottom = true;
+    requestAnimationFrame(() => { toBottom(); if (owned) focusField(); });
+  };
+  // Killing the last session starts a fresh one and hides the panel, like VS Code.
+  const killSession = (key: number) => {
+    const list = sessions();
+    const i = list.findIndex(s => s.key === key);
+    if (i < 0) return;
+    if (list.length === 1) {
+      const s = newSession(nextKey++);
+      setSessions([s]);
+      setActiveKey(s.key);
+      props.onClose();
+      return;
+    }
+    const rest = list.filter(s => s.key !== key);
+    setSessions(rest);
+    if (key === activeKey()) select(rest[Math.min(i, rest.length - 1)].key);
+  };
 
   // Follow new output, but leave the view alone when the person scrolled up to read.
   const toBottom = () => { scroller.scrollTop = scroller.scrollHeight; };
@@ -133,31 +186,34 @@ export function Terminal(props: TerminalProps) {
     });
   });
 
-  const prompt = () => `~${cwd() ? '/' + cwd() : ''}`;
+  const promptOf = (s: Session) => `~${s.cwd() ? '/' + s.cwd() : ''}`;
+  const prompt = () => promptOf(cur());
 
+  // The command runs in the session it was typed in, even if another session is shown before it finishes.
   const submit = async () => {
-    const command = input().trim();
-    if (!command || running()) return;
-    setInput('');
-    history = [...history.filter(h => h !== command), command].slice(-100);
-    cursor = history.length;
+    const s = cur();
+    const command = s.input().trim();
+    if (!command || s.running()) return;
+    s.setInput('');
+    s.history = [...s.history.filter(h => h !== command), command].slice(-100);
+    s.cursor = s.history.length;
     atBottom = true;
-    if (command === 'clear') return setLines([]);
-    push([{ kind: 'cmd', text: `${prompt()} $ ${command}` }]);
-    setRunning(true);
+    if (command === 'clear') return s.setLines([]);
+    push(s, [{ kind: 'cmd', text: `${promptOf(s)} $ ${command}` }]);
+    s.setRunning(true);
     try {
-      const r = await runTerminal({ files: props.files, folders: props.folders, cwd: cwd(), command, language: props.framework?.id });
+      const r = await runTerminal({ files: props.files, folders: props.folders, cwd: s.cwd(), command, language: props.framework?.id });
       const add: Line[] = [];
       if (r.stdout) add.push({ kind: 'out', text: clip(r.stdout) });
       if (r.stderr) add.push({ kind: 'err', text: clip(r.stderr) });
       if (r.signal) add.push({ kind: 'info', text: `Stopped: time or memory limit reached (${r.signal})` });
       else if (r.code) add.push({ kind: 'info', text: `exit ${r.code}` });
-      push(add);
-      setCwd(r.cwd);
+      push(s, add);
+      s.setCwd(r.cwd);
     } catch (e) {
-      push([{ kind: 'err', text: e instanceof Error ? e.message : 'The command could not run.' }]);
+      push(s, [{ kind: 'err', text: e instanceof Error ? e.message : 'The command could not run.' }]);
     } finally {
-      setRunning(false);
+      s.setRunning(false);
     }
   };
 
@@ -209,13 +265,15 @@ export function Terminal(props: TerminalProps) {
     if (e.key === 'Enter') { e.preventDefault(); void submit(); }
     else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      cursor = Math.max(0, cursor - 1);
-      setInput(history[cursor] ?? '');
+      const s = cur();
+      s.cursor = Math.max(0, s.cursor - 1);
+      s.setInput(s.history[s.cursor] ?? '');
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      cursor = Math.min(history.length, cursor + 1);
-      setInput(history[cursor] ?? '');
-    } else if (e.ctrlKey && !e.shiftKey && k === 'l') { e.preventDefault(); setLines([]); }
+      const s = cur();
+      s.cursor = Math.min(s.history.length, s.cursor + 1);
+      s.setInput(s.history[s.cursor] ?? '');
+    } else if (e.ctrlKey && !e.shiftKey && k === 'l') { e.preventDefault(); clear(); }
   };
 
   // A click anywhere in the panel (header, padding, empty space) puts the cursor in the field, unless the person
@@ -236,28 +294,32 @@ export function Terminal(props: TerminalProps) {
       onMouseUp={onMouseUp} onContextMenu={onContextMenu}
       onKeyDown={e => { if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'c' && copySelection()) e.preventDefault(); }}
     >
-      <div class="terminal-head">
-        <span class="terminal-tab">Terminal</span>
+      <TermHead
+        actions={<>
+          <PanelAction label="New terminal" onClick={addSession}><PlusIcon /></PanelAction>
+          <PanelAction label="Clear (Ctrl+L)" onClick={clear}><BrushCleaningIcon /></PanelAction>
+          <PanelAction label="Kill terminal" onClick={() => killSession(activeKey())}><Trash2Icon /></PanelAction>
+          <PanelAction label={props.maximized ? 'Restore panel size' : 'Maximize panel'} onClick={() => props.onMaximize()}>
+            <Show when={props.maximized} fallback={<Maximize2Icon />}><Minimize2Icon /></Show>
+          </PanelAction>
+          <PanelAction label="About this terminal" pressed={showInfo()} onClick={() => setShowInfo(v => !v)}><InfoIcon /></PanelAction>
+          <PanelAction label="Hide terminal (Ctrl+`)" keepFocus onClick={() => props.onClose()}><ChevronDownIcon /></PanelAction>
+        </>}
+      >
         <span class="terminal-cwd">{prompt()}</span>
         <span class="terminal-status" aria-live="polite">
           <span class={`lp-dot ${!props.available ? 'bad' : running() ? 'busy' : 'ok'}`} />
           {!props.available ? 'Unavailable' : running() ? 'Running' : 'Ready'}
         </span>
-        <span class="ws-grow" />
-        <PanelAction label="Clear (Ctrl+L)" onClick={() => setLines([])}><Trash2Icon /></PanelAction>
-        <PanelAction label={props.maximized ? 'Restore panel size' : 'Maximize panel'} onClick={() => props.onMaximize()}>
-          <Show when={props.maximized} fallback={<Maximize2Icon />}><Minimize2Icon /></Show>
-        </PanelAction>
-        <PanelAction label="About this terminal" pressed={showInfo()} onClick={() => setShowInfo(v => !v)}><InfoIcon /></PanelAction>
-        <PanelAction label="Hide terminal (Ctrl+`)" keepFocus onClick={() => props.onClose()}><ChevronDownIcon /></PanelAction>
-      </div>
+      </TermHead>
       <Show when={showInfo()}>
         <div class="terminal-info">
           <p>Each command runs in a sandbox with a copy of your files. There is no network, and files a command creates or changes are not saved back to the editor.</p>
-          <p>Up and Down go through earlier commands. Ctrl+L clears. Selecting output copies it; Ctrl+C, Ctrl+Shift+C or right-click also copy the selection. Right-click without a selection pastes into the command.</p>
+          <p>The + button opens another session, with its own folder and history. Up and Down go through earlier commands. Ctrl+L clears. Selecting output copies it; Ctrl+C, Ctrl+Shift+C or right-click also copy the selection. Right-click without a selection pastes into the command.</p>
           <Show when={props.framework}>{fw => <p>{fw().hint}</p>}</Show>
         </div>
       </Show>
+      <div class="term-main">
       <div
         ref={scroller} class="terminal-body"
         onScroll={e => { const s = e.currentTarget; atBottom = s.scrollHeight - s.scrollTop - s.clientHeight < 24; }}
@@ -277,6 +339,13 @@ export function Terminal(props: TerminalProps) {
             />
           </label>
         </Show>
+      </div>
+      <Show when={sessions().length > 1}>
+        <TermSessions
+          items={sessions().map(s => ({ key: s.key, title: s.title, busy: s.running() }))}
+          active={activeKey()} onSelect={k => { owned = true; select(k); }} onClose={killSession}
+        />
+      </Show>
       </div>
     </section>
   );

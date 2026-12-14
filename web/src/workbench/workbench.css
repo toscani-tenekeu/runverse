@@ -71,6 +71,8 @@
 .tree-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .tree-row.is-active, .tree-row.is-active:hover { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
 .tree-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.tree-chevron { width: 14px; height: 14px; color: var(--text-muted); transition: transform var(--fast) var(--ease); }
+.tree-chevron.is-open { transform: rotate(90deg); }
 .tree-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-actions { display: none; align-items: center; }
 .tree-row:hover .tree-actions, .tree-row:focus-within .tree-actions { display: flex; }
@@ -116,3 +118,46 @@
 .prompt-form { display: grid; gap: 12px; }
 .prompt-field { display: grid; gap: 6px; font-size: var(--fs-xs); }
 .prompt-input { background: var(--layer-2); font-family: var(--mono); font-size: 13px; }
+
+/* A preview iframe (the snippet workspace's web and server previews, a project's dev server). */
+.preview-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--white); }
+
+/* Terminal panel frame (workbench/TermSessions.tsx): a slim title bar and, past one session, their list on the
+   right, like VS Code. */
+.term-head { display: flex; flex-shrink: 0; align-items: center; gap: 8px; height: 30px; padding: 0 4px 0 12px; }
+.term-label {
+  position: relative; display: flex; align-items: center; height: 100%; font-size: var(--fs-2xs); font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--text);
+}
+.term-label::after { content: ""; position: absolute; right: 0; bottom: 4px; left: 0; height: 1px; background: var(--brand); }
+.term-head-gap { flex: 1; }
+.term-actions { display: flex; align-items: center; gap: 2px; }
+.term-actions .panel-action { width: 24px; height: 24px; border-radius: var(--r-sm); }
+.term-actions .panel-action > svg { width: 14px; height: 14px; }
+.term-main { display: flex; flex: 1; min-height: 0; }
+.term-sessions {
+  display: flex; flex-shrink: 0; flex-direction: column; gap: 1px; width: 152px; padding: 2px 4px;
+  overflow-y: auto; border-left: 1px solid var(--border);
+}
+.term-session {
+  display: flex; flex-shrink: 0; align-items: center; height: 24px; border-radius: var(--r-xs); color: var(--text-muted);
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.term-session:hover { background: var(--layer-hover); color: var(--text); }
+.term-session.is-active, .term-session.is-active:hover { background: var(--brand-soft); color: var(--brand); }
+.term-session-main {
+  display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 4px 0 6px;
+  font-size: var(--fs-xs); outline: none;
+}
+.term-session-main:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-xs); }
+.term-session-icon { display: inline-flex; flex-shrink: 0; }
+.term-session-icon > svg { width: 14px; height: 14px; }
+.term-session-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.term-session-kill {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 2px;
+  border-radius: var(--r-xs); opacity: 0; transition: opacity var(--fast) var(--ease);
+}
+.term-session:hover .term-session-kill, .term-session.is-active .term-session-kill, .term-session-kill:focus-visible { opacity: 0.8; }
+.term-session-kill:hover { opacity: 1; background: var(--layer-hover); }
+.term-session-kill > svg { width: 13px; height: 13px; }
+@media (max-width: 639px) { .term-sessions { width: 112px; } }
