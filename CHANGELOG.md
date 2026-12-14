@@ -2,6 +2,15 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 2.1.1 (2026-12-14)
+
+### Fixed
+- Go runs no longer get killed while compiling: the Go package compiles the standard library once when it is installed, so a run compiles only its own code (under a second of CPU time instead of 10 to 30 s). Run `./scripts/languages.sh go` again on your server to get it ([#115](https://github.com/toscani-tenekeu/runverse/pull/115))
+- TypeScript runs get 30 s to compile instead of 10 s, so `tsc` no longer gets killed on a busy or slow machine ([#115](https://github.com/toscani-tenekeu/runverse/pull/115))
+
+### Changed
+- CI installs Go and TypeScript too, and the smoke test runs them three times each ([#115](https://github.com/toscani-tenekeu/runverse/pull/115))
+
 ## 2.1.0 (2026-12-14)
 
 ### Added

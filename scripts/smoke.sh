@@ -1,8 +1,12 @@
 #!/bin/bash
 # Run hello-world in every installed language and framework, plus a few edge cases.
 # Usage: ./scripts/smoke.sh [base-url]   (default http://localhost:8085)
+# Languages whose compile is close to its time limit run several times, since they fail now and then:
+#   SMOKE_REPEAT_LANGS="go typescript" (default) and SMOKE_REPEAT=3 (default).
 set -uo pipefail
 BASE=${1:-http://localhost:8085}
+REPEAT_LANGS=" ${SMOKE_REPEAT_LANGS-go typescript} "
+REPEAT=${SMOKE_REPEAT:-3}
 fail=0
 check() { # name, json body, python expression over the result `r`
   local out
@@ -39,6 +43,10 @@ for l in json.load(sys.stdin):
   name=$(echo "$body" | python3 -c 'import json,sys;print(json.load(sys.stdin)["language"])')
   if [ "$group" = framework ]; then
     check "$name" "$body" "r['response'] and r['response']['status']==200"
+  elif [[ $REPEAT_LANGS == *" $name "* ]]; then
+    for i in $(seq 1 "$REPEAT"); do
+      check "$name ($i/$REPEAT)" "$body" "'Hello' in r['run']['stdout']"
+    done
   else
     check "$name" "$body" "'Hello' in r['run']['stdout']"
   fi
