@@ -92,8 +92,11 @@ export function ExtendDialog(props: {
   );
 }
 
+/** The link and the key together, as "Copy link and key" puts them on the clipboard. */
+export const linkAndKeyText = (id: string, key: string) => `Link: ${linkUrl(id)}\nRecovery key: ${key}\n`;
+
 export const recoveryText = (id: string, key: string, name: string) => [
-  `Runverse project recovery key`,
+  `Runverse project link and recovery key`,
   ``,
   `Project:      ${name}`,
   `Link:         ${linkUrl(id)}`,
@@ -112,13 +115,13 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** The owner's recovery key: the link plus this key restore ownership in another browser. */
+/** The owner's link and recovery key: together they restore ownership in another browser. */
 export function RecoveryKeyDialog(props: { id: string; token: string; name: string; onClose: () => void }) {
   const close = () => { updateLink(props.id, { keyShown: true }); props.onClose(); };
   return (
     <Modal
-      title="Save your recovery key" onClose={close}
-      description="This browser is the only one that can edit this project. With the link and this key you can get it back in another browser, or after clearing this one."
+      title="Save your link and recovery key" onClose={close}
+      description="This browser is the only one that can edit this project. Save the link and the key together: with both you can get it back in another browser, or after clearing this one."
       footer={<Button size="sm" onClick={close}>I saved it</Button>}
     >
       <div class="project-dialog-body">
@@ -131,12 +134,12 @@ export function RecoveryKeyDialog(props: { id: string; token: string; name: stri
           <code class="key-value is-key" data-testid="recovery-key">{props.token}</code>
         </div>
         <div class="key-actions">
-          <CopyButton text={props.token} label="Copy key" />
-          <Button variant="outline" size="xs" onClick={() => download(`runverse-${props.id}-recovery-key.txt`, recoveryText(props.id, props.token, props.name))}>
-            <DownloadIcon />Download as text
+          <CopyButton text={linkAndKeyText(props.id, props.token)} label="Copy link and key" />
+          <Button variant="outline" size="xs" onClick={() => download(`runverse-${props.id}-link-and-recovery-key.txt`, recoveryText(props.id, props.token, props.name))}>
+            <DownloadIcon />Download link and key
           </Button>
         </div>
-        <p class="muted project-dialog-note">Anyone with the link and the key can edit and delete the project. Keep the key private; Runverse can't show it to anyone else.</p>
+        <p class="muted project-dialog-note">Anyone with the link and the key can edit and delete the project. Keep them private; Runverse can't show the key to anyone else.</p>
       </div>
     </Modal>
   );
