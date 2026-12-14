@@ -4,10 +4,8 @@ Notable changes to Runverse. Dates are YYYY-MM-DD.
 
 ## 2.2.3 (2026-12-14)
 
-- A project made before signing in now moves to your account when you open it, and uses your Compute Fuel. It no longer stops with the anonymous demo's "used up" message.
-
 ### Fixed
-- Describe the change (#PR)
+- A project made before signing in now moves to your account when you open it, and uses your Compute Fuel. It no longer stops with the anonymous demo's "used up" message (#124)
 
 ## 2.2.2 (2026-12-14)
 
