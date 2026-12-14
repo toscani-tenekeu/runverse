@@ -2,6 +2,18 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 2.1.0 (2026-12-14)
+
+### Added
+- The editor terminal can hold several sessions: open one with +, switch between them in the list on the right and close one with its trash button, like VS Code ([#113](https://github.com/toscani-tenekeu/runverse/pull/113))
+
+### Changed
+- The terminal panel's title bar is slimmer, so the terminal gets more room, in the editor and in projects ([#113](https://github.com/toscani-tenekeu/runverse/pull/113))
+- The editor's top bar keeps Import, Export, Share and Start over in its "…" menu only, and Import and Export have clearer icons ([#113](https://github.com/toscani-tenekeu/runverse/pull/113))
+
+### Fixed
+- The Explorer title sits at the top of the files panel again, with the files right under it, and the project explorer's header no longer picks up the editor's styles ([#113](https://github.com/toscani-tenekeu/runverse/pull/113))
+
 ## 2.0.0 (2026-12-13)
 
 Runverse is now a Rust server and a SolidJS editor, released under the AGPL-3.0. The API stays the same, so existing links, projects and settings keep working.

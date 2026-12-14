@@ -3,13 +3,13 @@ import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMo
 import { createStore } from 'solid-js/store';
 import { createAsync, useNavigate } from '@solidjs/router';
 import {
-  ChevronRightIcon, Code2Icon, DatabaseIcon, DownloadIcon, EllipsisIcon, FilesIcon, FocusIcon, FolderGit2Icon,
-  FolderInputIcon, LayoutGridIcon, Loader2Icon, MoonIcon, PanelBottomIcon, PanelRightIcon, PlayIcon, RotateCcwIcon,
-  SearchIcon, SettingsIcon, Share2Icon, SunIcon, UploadIcon,
+  ChevronRightIcon, Code2Icon, DatabaseIcon, EllipsisIcon, FileArchiveIcon, FilesIcon, FocusIcon, FolderGit2Icon,
+  FolderInputIcon, ImportIcon, LayoutGridIcon, Loader2Icon, MoonIcon, PanelBottomIcon, PanelRightIcon, PlayIcon, RotateCcwIcon,
+  SearchIcon, SettingsIcon, Share2Icon, SunIcon,
 } from 'lucide-solid';
 import {
-  Button, Drawer, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuTrigger, Panel, PanelGroup,
-  ResizeHandle, Tooltip, toast, type PanelGroupHandle, type PanelHandle,
+  Button, Drawer, Menu, MenuContent, MenuItem, MenuSeparator, MenuSub, MenuTrigger, Panel, PanelGroup,
+  ResizeHandle, toast, type PanelGroupHandle, type PanelHandle,
 } from '@/components/ui';
 import { cx } from '@/lib/utils';
 import { formatDate } from '@/lib/format';
@@ -35,7 +35,7 @@ import { modeForFile } from './modes';
 import { ServerPreview, type ServerPreviewHandle } from './ServerPreview';
 import { LanguagePicker } from './workbench/LanguagePicker';
 import { PanelAction } from './workbench/PanelAction';
-import { ActivityButton, GitHubLink, LayoutToggles, Logo, StatusButton, TitleAction } from './workbench/chrome';
+import { ActivityButton, GitHubLink, LayoutToggles, Logo, StatusButton } from './workbench/chrome';
 import { allFolders, draftKey, starter, type FileTab } from './workbench/files';
 import { mod } from './workbench/keys';
 import { isMobile } from './workbench/mobile';
@@ -511,8 +511,8 @@ export function Workspace(props: WorkspaceProps) {
     { id: 'terminal', label: 'Toggle terminal', icon: <PanelBottomIcon />, shortcut: 'Ctrl+`', run: toggleTerminal },
     { id: 'focus', label: focus() ? 'Leave focus mode' : 'Focus mode', icon: <FocusIcon />, shortcut: `${mod}+.`, run: toggleFocus },
     { id: 'theme', label: isDark() ? 'Light theme' : 'Dark theme', icon: isDark() ? <SunIcon /> : <MoonIcon />, run: () => setTheme(isDark() ? 'light' : 'dark') },
-    { id: 'import', label: 'Import files, a folder or a workspace…', icon: <DownloadIcon />, run: () => setImportOpen(true) },
-    { id: 'export', label: 'Export workspace as .zip', icon: <UploadIcon />, run: exportZip },
+    { id: 'import', label: 'Import files, a folder or a workspace…', icon: <ImportIcon />, run: () => setImportOpen(true) },
+    { id: 'export', label: 'Export workspace as .zip', icon: <FileArchiveIcon />, run: exportZip },
     ...EXPIRIES.map(x => ({ id: `share-${x.id}`, label: `Share a link for ${x.label}`, icon: <Share2Icon />, run: () => void share(x.id) })),
     { id: 'reset', label: 'Start over from the example', icon: <RotateCcwIcon />, run: () => void reset() },
     { id: 'settings', label: 'Settings', icon: <SettingsIcon />, shortcut: `${mod}+,`, run: () => setSettingsOpen(true) },
@@ -687,18 +687,15 @@ export function Workspace(props: WorkspaceProps) {
           <AccountBadge class="ws-account" />
 
           <div class="ws-header-actions">
-            <TitleAction label="Start over from the example" onClick={() => void reset()}><RotateCcwIcon /></TitleAction>
-            <TitleAction label="Import" onClick={() => setImportOpen(true)}><DownloadIcon /></TitleAction>
-            <TitleAction label="Export workspace as .zip" onClick={exportZip}><UploadIcon /></TitleAction>
-            <ShareMenu pending={sharing()} onShare={id => void share(id)} />
-            <span class="ws-divider" />
             <LayoutToggles items={layoutItems()} />
           </div>
           <Menu placement="bottom-end">
-            <MenuTrigger class="title-action ws-more" aria-label="More"><EllipsisIcon /></MenuTrigger>
+            <MenuTrigger class="title-action ws-more" aria-label="More">
+              <Show when={sharing()} fallback={<EllipsisIcon />}><Loader2Icon class="spin" /></Show>
+            </MenuTrigger>
             <MenuContent class="ws-more-menu">
-              <MenuItem onSelect={() => setImportOpen(true)}><DownloadIcon />Import…</MenuItem>
-              <MenuItem onSelect={exportZip}><UploadIcon />Export as .zip</MenuItem>
+              <MenuItem onSelect={() => setImportOpen(true)}><ImportIcon />Import…</MenuItem>
+              <MenuItem onSelect={exportZip}><FileArchiveIcon />Export as .zip</MenuItem>
               <MenuSub label={<><Share2Icon />Share a link</>}>
                 <For each={EXPIRIES}>{x => <MenuItem onSelect={() => void share(x.id)}>{x.label}</MenuItem>}</For>
               </MenuSub>
@@ -818,22 +815,6 @@ const once = (fn: () => void) => {
   let done = false;
   return () => { if (!done) { done = true; fn(); } };
 };
-
-function ShareMenu(props: { pending: boolean; onShare: (id: Expiry) => void }) {
-  return (
-    <Menu placement="bottom-end">
-      <Tooltip content="Share a link" side="bottom">
-        <MenuTrigger class="title-action" aria-label="Share" disabled={props.pending}>
-          <Show when={props.pending} fallback={<Share2Icon />}><Loader2Icon class="spin" /></Show>
-        </MenuTrigger>
-      </Tooltip>
-      <MenuContent class="ws-share-menu">
-        <MenuLabel>Link stays available for</MenuLabel>
-        <For each={EXPIRIES}>{x => <MenuItem onSelect={() => props.onShare(x.id)}>{x.label}</MenuItem>}</For>
-      </MenuContent>
-    </Menu>
-  );
-}
 
 /** The last run, in the status bar: a dot, then a word. */
 function RunStatus(props: { pending: boolean; error: boolean; result?: RunResult; preview: boolean }) {

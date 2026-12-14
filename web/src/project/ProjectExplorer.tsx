@@ -185,7 +185,7 @@ export function ProjectExplorer(props: ProjectExplorerProps) {
               </Show>}
             />
           </ContextMenuTrigger>
-          <ContextMenuContent class="explorer-menu">{dirMenu(p.path)}</ContextMenuContent>
+          <ContextMenuContent class="project-explorer-menu">{dirMenu(p.path)}</ContextMenuContent>
         </ContextMenu>
         <Show when={open()}><Dir dir={p.path} depth={p.depth + 1} /></Show>
       </div>
@@ -206,7 +206,7 @@ export function ProjectExplorer(props: ProjectExplorerProps) {
             </Show>}
           />
         </ContextMenuTrigger>
-        <ContextMenuContent class="explorer-menu">
+        <ContextMenuContent class="project-explorer-menu">
           <MenuItem onSelect={() => props.onOpen(p.path)}>Open</MenuItem>
           <MenuItem onSelect={() => download(rawUrl(props.id, p.path))}><DownloadIcon />Download</MenuItem>
           <MenuItem onSelect={() => void navigator.clipboard?.writeText(p.path).catch(() => {})}>Copy path</MenuItem>
@@ -249,10 +249,10 @@ export function ProjectExplorer(props: ProjectExplorerProps) {
 
   return (
     <nav class="project-explorer" aria-label="Files">
-      <div class="explorer-top"><span class="lp-label">Explorer</span></div>
-      <div class="explorer-head">
-        <span class="explorer-title truncate">{props.title}</span>
-        <Show when={uploading()}><LoaderCircleIcon class="spin explorer-uploading" aria-label="Uploading" /></Show>
+      <div class="project-explorer-top"><span class="lp-label">Explorer</span></div>
+      <div class="project-explorer-head">
+        <span class="project-explorer-name truncate">{props.title}</span>
+        <Show when={uploading()}><LoaderCircleIcon class="spin project-explorer-uploading" aria-label="Uploading" /></Show>
         <Show when={props.owner}>
           <TreeAction label="New file" onClick={() => newFile('')}><FilePlus2Icon /></TreeAction>
           <TreeAction label="New folder" onClick={() => newFolder('')}><FolderPlusIcon /></TreeAction>
@@ -261,10 +261,10 @@ export function ProjectExplorer(props: ProjectExplorerProps) {
         <TreeAction label="Collapse folders" onClick={() => setExpanded(new Set(['']))}><ListCollapseIcon /></TreeAction>
       </div>
       <ContextMenu>
-        <ContextMenuTrigger as="div" role="tree" aria-label="Project files" class="explorer-tree">
+        <ContextMenuTrigger as="div" role="tree" aria-label="Project files" class="project-explorer-tree">
           <Dir dir="" depth={0} />
         </ContextMenuTrigger>
-        <ContextMenuContent class="explorer-menu">{dirMenu('')}</ContextMenuContent>
+        <ContextMenuContent class="project-explorer-menu">{dirMenu('')}</ContextMenuContent>
       </ContextMenu>
       <input ref={fileInput} type="file" multiple hidden onChange={e => { void upload(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = ''; }} />
       <input
