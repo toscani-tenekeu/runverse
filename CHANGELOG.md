@@ -2,6 +2,12 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 2.2.0 (2026-12-14)
+
+### Changed
+- The start page asks first what you want to start: three blocks, Languages (one file of code with its output), Frameworks (a small starter with a live preview) and Projects (a real app with a terminal and a dev server), each with a line on what it gives. Clicking a block shows its items, and the URL remembers it (`/editor#languages`, `#frameworks`, `#projects`), so Back closes it. The Frameworks block points to Projects for building a real app, so a real Laravel project is no longer mistaken for the Laravel starter ([#PRNUM](https://github.com/toscani-tenekeu/runverse/pull/PRNUM))
+- The project lifetime (1 to 30 days) is picked inside the Projects block, and "My projects" in the editor's command palette opens `/editor#my-projects` ([#PRNUM](https://github.com/toscani-tenekeu/runverse/pull/PRNUM))
+
 ## 2.1.1 (2026-12-14)
 
 ### Fixed

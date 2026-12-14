@@ -516,7 +516,7 @@ export function Workspace(props: WorkspaceProps) {
     ...EXPIRIES.map(x => ({ id: `share-${x.id}`, label: `Share a link for ${x.label}`, icon: <Share2Icon />, run: () => void share(x.id) })),
     { id: 'reset', label: 'Start over from the example', icon: <RotateCcwIcon />, run: () => void reset() },
     { id: 'settings', label: 'Settings', icon: <SettingsIcon />, shortcut: `${mod}+,`, run: () => setSettingsOpen(true) },
-    { id: 'my-projects', label: 'My projects', icon: <FolderGit2Icon />, run: () => navigate('/editor#projects') },
+    { id: 'my-projects', label: 'My projects', icon: <FolderGit2Icon />, run: () => navigate('/editor#my-projects') },
     { id: 'import-project', label: 'Import a project (link and recovery key)…', icon: <FolderInputIcon />, run: () => navigate('/editor#import') },
   ];
 

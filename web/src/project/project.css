@@ -10,6 +10,7 @@
 }
 .my-projects .project-heading { align-items: center; }
 .project-heading-title { font-size: var(--fs-2xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.project-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-xs); }
 .field.keep-select { width: auto; height: 24px; padding: 0 4px; font-size: var(--fs-xs); }
 
 .template-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
