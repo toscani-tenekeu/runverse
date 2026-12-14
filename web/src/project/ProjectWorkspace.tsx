@@ -538,7 +538,7 @@ function Project(props: { info: WorkspaceInfo }) {
 
       <Show when={status() === 'queued' ? place() : null}>{p => <WaitingBanner place={p()} onLeave={leave} />}</Show>
       <Show when={status() === 'busy' || status() === 'error' || (status() === 'stopped' && statusText())}>
-        <div class={cx('project-banner', status() === 'error' && 'is-error')}>
+        <div class={cx('project-banner', status() === 'error' && 'is-error', fuelOut() && 'is-fuel')} role={fuelOut() ? 'alert' : undefined}>
           <span class="project-banner-text">{statusText()}</span>
           <Show when={fuelOut()}><a href={ACCOUNT_URL} rel="external" class="project-banner-link">Open your account</a></Show>
           <Show when={owner}><Button size="sm" variant="outline" onClick={start}>{status() === 'stopped' ? 'Start' : 'Try again'}</Button></Show>

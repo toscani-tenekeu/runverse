@@ -123,6 +123,9 @@
   border-bottom: 1px solid var(--border); background: var(--layer);
 }
 .project-banner.is-error { background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.project-banner.is-fuel { background: color-mix(in srgb, var(--bad) 12%, transparent); animation: project-banner-blink 0.7s ease-in-out 6; }
+@keyframes project-banner-blink { 50% { background: color-mix(in srgb, var(--bad) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .project-banner.is-fuel { animation: none; } }
 .project-banner-text { flex: 1; }
 .project-banner-link { flex-shrink: 0; padding: 4px 8px; font-weight: 500; color: var(--brand); border-radius: var(--r-md); }
 .project-banner-link:hover { background: var(--layer-hover); }
