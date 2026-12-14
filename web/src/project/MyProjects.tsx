@@ -34,10 +34,10 @@ function ProjectList() {
   const timer = setInterval(() => setNow(Date.now()), 60_000);
   onCleanup(() => clearInterval(timer));
 
-  // Opened from the palette (/editor#projects) or "Import a project" (#import).
+  // Opened from the palette (/editor#my-projects) or "Import a project" (#import).
   onMount(() => {
     if (location.hash === '#import') setImporting(true);
-    if (location.hash === '#projects' || location.hash === '#import') document.getElementById('my-projects')?.scrollIntoView();
+    if (location.hash === '#my-projects' || location.hash === '#import') document.getElementById('my-projects')?.scrollIntoView();
   });
 
   const remove = async (l: SharedLink, gone: boolean) => {
@@ -68,7 +68,7 @@ function ProjectList() {
           <div class="projects-empty">
             <p class="projects-empty-title">No projects yet</p>
             <p class="muted">A project is a real app (Laravel, React, Django…) with a terminal and a live preview. Projects you create here are listed so you can come back to them.</p>
-            <Button size="xs" onClick={() => document.getElementById('start-projects')?.scrollIntoView({ behavior: 'smooth' })}><PlusIcon />New project</Button>
+            <A href="/editor#projects" class={buttonClass('primary', 'xs')}><PlusIcon />New project</A>
           </div>
         }
       >

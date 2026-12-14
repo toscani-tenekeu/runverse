@@ -32,7 +32,7 @@ around the pages shows "Runverse can't reach its server." for uncaught data erro
 
 | Path | Component |
 | --- | --- |
-| `/editor` | `StartPage` (renders `MyProjects`, `NewProject`; `#projects` scrolls to them) |
+| `/editor` | `StartPage`: `MyProjects`, then the Languages / Frameworks / Projects blocks (`NewProject` in Projects); `#languages`, `#frameworks`, `#projects` open a block, `#my-projects` and `#import` scroll to My projects |
 | `/editor/:lang` | `EditorPage` → `Workspace` keyed by language id, draft from `takePendingWorkspace` or `rv-draft-<id>`, else the starter |
 | `/s/:id` | `SnippetPage` → `ProjectWorkspace` for `kind: 'workspace'`, else `Workspace` (`persist={false}`, `expiresAt`) |
 | `*404` | "This page doesn't exist." |
