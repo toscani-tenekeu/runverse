@@ -115,8 +115,9 @@ jobs:
           curl -fsS http://localhost:8085/api/health
           docker compose ps
 
-      - name: Install Python and C into Piston
-        run: ./scripts/languages.sh python c
+      # Go and TypeScript compile close to their CPU time limits, so the smoke test runs them several times.
+      - name: Install Python, C, Go and TypeScript into Piston
+        run: ./scripts/languages.sh python c go typescript
 
       - name: Smoke test (code runs through Piston)
         run: ./scripts/smoke.sh
