@@ -18,7 +18,7 @@ export function AccountBadge(props: { class?: string }) {
         ? `${a().plan.name}: ${fmt(a().fuel.total)} Compute Fuel left${a().renewDue ? '. Your plan is due for renewal' : ''}. Open your account`
         : `Anonymous demo: ${fmt(a().fuel.total)} of ${fmt(a().fuel.period)} Compute Fuel left today. Sign in with KmerHosting for Runverse 1: 50 per day, free`;
       return (
-        <a href={ACCOUNT_URL} title={title()} class={cx('account-badge', a().fuel.total <= 0 && 'is-empty', props.class)}>
+        <a href={ACCOUNT_URL} rel="external" title={title()} class={cx('account-badge', a().fuel.total <= 0 && 'is-empty', props.class)}>
           <FuelIcon />
           <span class="account-plan">{a().signedIn ? a().plan.name : 'Demo'}</span>
           <span>{a().signedIn ? `${fmt(a().fuel.total)} fuel` : `${fmt(a().fuel.total)}/${fmt(a().fuel.period)} fuel`}</span>

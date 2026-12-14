@@ -2,6 +2,11 @@
 
 Notable changes to Runverse. Dates are YYYY-MM-DD.
 
+## 2.2.1 (2026-12-14)
+
+### Fixed
+- The account badge and "Open your account" open the account page again instead of "This page doesn't exist." (#119)
+
 ## 2.2.0 (2026-12-14)
 
 ### Changed

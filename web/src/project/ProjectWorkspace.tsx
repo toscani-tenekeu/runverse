@@ -540,7 +540,7 @@ function Project(props: { info: WorkspaceInfo }) {
       <Show when={status() === 'busy' || status() === 'error' || (status() === 'stopped' && statusText())}>
         <div class={cx('project-banner', status() === 'error' && 'is-error')}>
           <span class="project-banner-text">{statusText()}</span>
-          <Show when={fuelOut()}><a href={ACCOUNT_URL} class="project-banner-link">Open your account</a></Show>
+          <Show when={fuelOut()}><a href={ACCOUNT_URL} rel="external" class="project-banner-link">Open your account</a></Show>
           <Show when={owner}><Button size="sm" variant="outline" onClick={start}>{status() === 'stopped' ? 'Start' : 'Try again'}</Button></Show>
         </div>
       </Show>
