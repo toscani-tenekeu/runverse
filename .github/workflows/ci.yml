@@ -75,6 +75,9 @@ jobs:
 
       - name: Host setup for workspaces (gVisor, XFS quota storage, firewall)
         run: |
+          # The runner image lists Microsoft's package repository, which nothing here uses. When it
+          # refuses requests (403 on 2026-12-14), every apt-get update fails, so drop it first.
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d/ | xargs -r sudo rm -f
           sudo apt-get update -qq
           sudo apt-get install -y -qq nftables xfsprogs >/dev/null
           sudo WS_STORAGE_GB=30 ./scripts/workspaces-host.sh
@@ -134,4 +137,4 @@ jobs:
           docker compose logs --no-color --tail=400 api frontend piston
           docker ps -a
           for c in $(docker ps -aq --filter label=runverse.ws.instance); do docker logs --tail=100 "$c" 2>&1 | sed "s/^/[$c] /"; done
-          df -h / /var/lib/runverse-ws
+          df -h / /var/lib/runverse-ws || true # the second is missing when host setup failed
