@@ -812,6 +812,12 @@ impl Hosted for Fuel {
             logged(self.ledger.add_project(ws, &u.id, DEFAULT_SIZE));
         }
     }
+    fn adopt(&self, req: Req<'_>, ws: &str) {
+        // Without this, a project made while signed out stays on the anonymous demo's fuel for good.
+        if logged(self.ledger.project(ws)).flatten().is_none() {
+            self.on_created(req, ws);
+        }
+    }
     fn run_gate(&self, req: Req<'_>) -> Result<(), FuelEmpty> {
         let check = || -> anyhow::Result<Option<String>> {
             let payer = self.payer_of_req(req.headers, req.visitor)?;

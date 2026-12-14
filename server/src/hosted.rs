@@ -110,6 +110,8 @@ pub trait Hosted: Send + Sync + 'static {
     }
     /// A new project was made: attach it to the signed-in account.
     fn on_created(&self, _req: Req<'_>, _ws: &str) {}
+    /// The owner is opening a project made before signing in: attach it to their account.
+    fn adopt(&self, _req: Req<'_>, _ws: &str) {}
     /// Before a snippet run or a one-shot terminal command: Err when the tank is empty.
     fn run_gate(&self, _req: Req<'_>) -> Result<(), FuelEmpty> {
         Ok(())
